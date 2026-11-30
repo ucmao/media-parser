@@ -1,12 +1,29 @@
+from contextlib import contextmanager
+import hashlib
+import hmac
 import random
 import re
+import secrets
 import sys
+import threading
 import time
+from urllib.parse import urlparse
 
 from flask import current_app, has_app_context, request, session
 
 from src.auth import hash_api_key, legacy_hash_api_key, user_is_expired
 from src.db import get_db, setting, transaction, utcnow
+
+
+FRONTEND_TOKEN_TTL_SECONDS = 1800
+FRONTEND_TOKEN_MAX_TTL_SECONDS = 7200
+DEMO_MAX_CONCURRENT_PER_IP = 2
+DEMO_MAX_CONCURRENT_GLOBAL = 6
+DEMO_GLOBAL_RATE_LIMIT_PER_MIN = 60
+
+_demo_concurrency_lock = threading.Lock()
+_demo_inflight_by_ip = {}
+_demo_inflight_global = 0
 
 
 class SQLiteRateLimiter:
@@ -119,12 +136,21 @@ def authenticate_api_key():
         user_id = session.get("user_id")
         if user_id:
             clean_prefix = raw_key.rstrip(".").rstrip("•").strip()
-            if clean_prefix:
-                row = db.execute(
+            # 仅允许至少 11 位（如 mp- + 8 位）的掩码前缀匹配，且转义 LIKE 通配符并要求唯一命中
+            if len(clean_prefix) >= 11:
+                escaped_prefix = (
+                    clean_prefix.replace("\\", "\\\\")
+                    .replace("%", "\\%")
+                    .replace("_", "\\_")
+                )
+                matches = db.execute(
                     "SELECT k.*, u.username, u.role, u.active user_active, u.expires_at, u.qps_limit user_qps, u.credits user_credits "
-                    "FROM api_keys k JOIN users u ON u.id=k.user_id WHERE k.user_id=? AND (k.key LIKE ?)",
-                    (user_id, f"{clean_prefix}%"),
-                ).fetchone()
+                    "FROM api_keys k JOIN users u ON u.id=k.user_id "
+                    "WHERE k.user_id=? AND k.key LIKE ? ESCAPE '\\' LIMIT 2",
+                    (user_id, f"{escaped_prefix}%"),
+                ).fetchall()
+                if len(matches) == 1:
+                    row = matches[0]
     if row is None:
         return None, (401, "API Key 无效", "INVALID_API_KEY")
     if not row["active"] or not row["user_active"]:
@@ -164,6 +190,100 @@ def global_api_enabled():
 
 def demo_enabled():
     return setting("demo_enabled", "1") == "1"
+
+
+def homepage_enabled():
+    return setting("homepage_enabled", "1") == "1"
+
+
+def _frontend_token_secret():
+    secret = current_app.config.get("SECRET_KEY") or ""
+    return secret.encode("utf-8")
+
+
+def generate_frontend_token(ttl_seconds=FRONTEND_TOKEN_TTL_SECONDS):
+    """生成用于首页在线体验接口的短期 HMAC 签名令牌。"""
+    expires_at = int(time.time()) + max(60, min(int(ttl_seconds), FRONTEND_TOKEN_MAX_TTL_SECONDS))
+    nonce = secrets.token_hex(8)
+    payload = f"{expires_at}.{nonce}"
+    sig = hmac.new(_frontend_token_secret(), f"demo:{payload}".encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{payload}.{sig}"
+
+
+def verify_frontend_token(token=None):
+    """校验首页下发的短期签名令牌（防无页面直接脚本刷接口）。"""
+    raw = (token if token is not None else request.headers.get("X-Frontend-Token", "")).strip()
+    if not raw:
+        return False
+    parts = raw.split(".")
+    if len(parts) != 3:
+        return False
+    exp_str, nonce, sig = parts
+    if not exp_str.isdigit() or not nonce or not sig:
+        return False
+    now = int(time.time())
+    expires_at = int(exp_str)
+    if expires_at < now or expires_at > now + FRONTEND_TOKEN_MAX_TTL_SECONDS + 60:
+        return False
+    expected = hmac.new(
+        _frontend_token_secret(),
+        f"demo:{exp_str}.{nonce}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    return hmac.compare_digest(sig, expected)
+
+
+def _normalize_host(netloc):
+    return (netloc or "").strip().lower()
+
+
+def verify_same_origin_request():
+    """校验请求来源是否为同源浏览器页面（Origin / Referer / Sec-Fetch-Site）。"""
+    sec_fetch_site = (request.headers.get("Sec-Fetch-Site") or "").strip().lower()
+    if sec_fetch_site and sec_fetch_site not in {"same-origin", "same-site", "none"}:
+        return False
+
+    expected_host = _normalize_host(request.host)
+    if not expected_host:
+        return False
+
+    origin = (request.headers.get("Origin") or "").strip()
+    referer = (request.headers.get("Referer") or "").strip()
+    source = origin or referer
+    if not source:
+        return False
+
+    try:
+        parsed = urlparse(source)
+    except ValueError:
+        return False
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return False
+    return _normalize_host(parsed.netloc) == expected_host
+
+
+@contextmanager
+def demo_concurrency_slot(client_ip, max_per_ip=DEMO_MAX_CONCURRENT_PER_IP, max_global=DEMO_MAX_CONCURRENT_GLOBAL):
+    """限制在线体验接口的单 IP 并发与全局并发，避免耗尽 worker 与代理池。"""
+    global _demo_inflight_global
+    acquired = False
+    with _demo_concurrency_lock:
+        ip_count = _demo_inflight_by_ip.get(client_ip, 0)
+        if ip_count < max_per_ip and _demo_inflight_global < max_global:
+            _demo_inflight_by_ip[client_ip] = ip_count + 1
+            _demo_inflight_global += 1
+            acquired = True
+    try:
+        yield acquired
+    finally:
+        if acquired:
+            with _demo_concurrency_lock:
+                remaining = _demo_inflight_by_ip.get(client_ip, 1) - 1
+                if remaining <= 0:
+                    _demo_inflight_by_ip.pop(client_ip, None)
+                else:
+                    _demo_inflight_by_ip[client_ip] = remaining
+                _demo_inflight_global = max(0, _demo_inflight_global - 1)
 
 
 def record_request(access, platform, path, status_code, error_code, duration_ms):

@@ -513,7 +513,8 @@ def export_logs():
               FROM request_logs l
               LEFT JOIN api_keys k ON l.api_key_id = k.id
               {where_sql}
-              ORDER BY l.id DESC"""
+              ORDER BY l.id DESC
+              LIMIT 50000"""
     cursor = db.execute(sql, params)
     while rows := cursor.fetchmany(1000):
         for row in rows:

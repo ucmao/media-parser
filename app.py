@@ -52,6 +52,10 @@ def create_app(config=None):
     app.config['PROXY_FETCH_PER_SECOND'] = (os.getenv('PROXY_FETCH_PER_SECOND') or '').strip()
     app.config['MAX_CONTENT_LENGTH'] = 32 * 1024
     app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=30)
+    app.config['SESSION_COOKIE_HTTPONLY'] = True
+    app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+    if os.getenv('SESSION_COOKIE_SECURE', '').strip().lower() in {'1', 'true', 'yes', 'on'}:
+        app.config['SESSION_COOKIE_SECURE'] = True
     app.config['JSON_SORT_KEYS'] = False
     app.config['TRUST_PROXY_HEADERS'] = os.getenv(
         'TRUST_PROXY_HEADERS', ''
@@ -82,12 +86,27 @@ def create_app(config=None):
         from src.utils.cookie_registry import start_auto_inspector
         start_auto_inspector()
 
-    # 跨域配置（仅对 /api/* 接口开放，默认允许所有来源，支持通过环境变量 CORS_ORIGINS 自定义）
+    # 跨域配置：Web 模式下仅对 /api/v1/* 与 /api/health 开放跨域，防止第三方网站跨域白嫖 /api/parse；
+    # API_ONLY 模式下对全部 /api/* 开放，支持通过环境变量 CORS_ORIGINS 自定义。
     cors_origins_raw = (os.getenv('CORS_ORIGINS') or '*').strip()
     cors_origins = '*' if cors_origins_raw == '*' else [
         origin.strip() for origin in cors_origins_raw.split(',') if origin.strip()
     ]
-    CORS(app, resources={r"/api/*": {"origins": cors_origins}})
+    if app.config.get('API_ONLY'):
+        cors_resources = {r"/api/*": {"origins": cors_origins}}
+    else:
+        cors_resources = {
+            r"/api/v1/*": {"origins": cors_origins},
+            r"/api/health": {"origins": cors_origins},
+        }
+    CORS(app, resources=cors_resources)
+
+    @app.after_request
+    def _set_security_headers(response):
+        response.headers.setdefault('X-Content-Type-Options', 'nosniff')
+        response.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+        response.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+        return response
 
     # 注册蓝图
     app.register_blueprint(api_bp, url_prefix='/api')

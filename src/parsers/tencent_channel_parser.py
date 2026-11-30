@@ -61,9 +61,9 @@ class TencentChannelParser(BaseParser):
                     head: {{appendChild: function(){{}}}}, body: {{appendChild: function(){{}}}}, cookie: ''
                 }};
             """
-            context.eval(stub + scripts[0])
-            token = context.eval("r.token")
-            cookie_name = context.eval("c") or "EO-Bot-Js-Token"
+            context.eval(stub + scripts[0], timeout=2000)
+            token = context.eval("r.token", timeout=1000)
+            cookie_name = context.eval("c", timeout=1000) or "EO-Bot-Js-Token"
             if not token:
                 return html_text
             response = self.session.get(

@@ -7,6 +7,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Media Parser 提供多平台视频、图文、音频解析能力与简单易用的 API 接口。">
+    <meta name="frontend-api-token" content="{{ frontend_token or '' }}">
     <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='favicon.ico') }}" sizes="32x32">
     <title>Media Parser API - 多平台媒体解析服务</title>
     <script src="{{ url_for('static', filename='vendor/tailwind.js') }}"></script>
@@ -450,7 +451,10 @@
             const iconColor = isError ? 'text-red-500' : isWarning ? 'text-amber-500' : 'text-emerald-500';
             const icon = isError ? iconMarkup('circle-x', `w-4 h-4 shrink-0 ${iconColor}`) : isWarning ? iconMarkup('alert', `w-4 h-4 shrink-0 ${iconColor}`) : iconMarkup('check', `w-4 h-4 shrink-0 ${iconColor}`);
             toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-2.5 rounded-xl border border-slate-200/80 bg-white/95 backdrop-blur-md shadow-lg shadow-slate-900/5 text-xs sm:text-sm font-medium text-slate-800 transition-all duration-300 transform -translate-y-2 opacity-0`;
-            toast.innerHTML = `${icon}<span>${message}</span>`;
+            toast.innerHTML = icon;
+            const textSpan = document.createElement('span');
+            textSpan.textContent = message == null ? '' : String(message);
+            toast.appendChild(textSpan);
             container.appendChild(toast);
             requestAnimationFrame(() => {
                 toast.classList.remove('-translate-y-2', 'opacity-0');
@@ -1125,12 +1129,20 @@
             }
 
             // 4. 频率与服务状态
-            if (code === 'RATE_LIMITED') {
+            if (code === 'RATE_LIMITED' || code === 'TOO_MANY_CONCURRENT_REQUESTS') {
                 return {
                     title: '体验频率受限',
                     message: '为保障公共演示体验稳定，首页在线体验已达到短时频控上限。',
                     hint: '请稍候 1 分钟后再试；或注册账号获取专属 API Key 进行调用。',
                     tag: '频控限制'
+                };
+            }
+            if (code === 'INVALID_FRONTEND_TOKEN' || code === 'FORBIDDEN_ORIGIN') {
+                return {
+                    title: '页面会话已过期',
+                    message: '在线体验校验令牌已过期或请求来源异常，请刷新页面后重试。',
+                    hint: '按 F5 / Cmd+R 刷新页面即可获取新的访问令牌。',
+                    tag: '安全校验'
                 };
             }
             if (code === 'API_DISABLED' || code === 'DEMO_DISABLED') {
@@ -1220,9 +1232,13 @@
             const hpWebsite = document.getElementById('hpWebsite')?.value || '';
 
             try {
+                const frontendToken = document.querySelector('meta[name="frontend-api-token"]')?.content || '';
                 const response = await fetch('/api/parse', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-Frontend-Token': frontendToken
+                    },
                     body: JSON.stringify({ text, website: hpWebsite })
                 });
                 const payload = await response.json();

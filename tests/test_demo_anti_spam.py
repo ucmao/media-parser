@@ -2,7 +2,7 @@ import os
 import tempfile
 import unittest
 from app import create_app
-from src.api.access import rate_limiter
+from src.api.access import generate_frontend_token, rate_limiter
 
 
 from unittest.mock import Mock, patch
@@ -50,13 +50,19 @@ class DemoAntiSpamTest(unittest.TestCase):
         mock_factory.return_value = mock_parser
 
         self.app.testing = False
+        with self.app.app_context():
+            token = generate_frontend_token()
+        headers = {
+            "Origin": "http://localhost",
+            "X-Frontend-Token": token,
+        }
         # 前 5 次成功处理（频率校验通过）
         for i in range(5):
-            res = self.client.post("/api/parse", json={"text": f"https://v.douyin.com/test{i}/"})
+            res = self.client.post("/api/parse", json={"text": f"https://v.douyin.com/test{i}/"}, headers=headers)
             self.assertNotEqual(res.status_code, 429)
 
         # 第 6 次被 IP 限流 429 拦截
-        res6 = self.client.post("/api/parse", json={"text": "https://v.douyin.com/test6/"})
+        res6 = self.client.post("/api/parse", json={"text": "https://v.douyin.com/test6/"}, headers=headers)
         self.assertEqual(res6.status_code, 429)
         data6 = res6.get_json()
         self.assertFalse(data6["succ"])

@@ -17,10 +17,10 @@ class CorsTest(unittest.TestCase):
         self.assertIn(response.headers.get('Access-Control-Allow-Origin'), ['*', origin])
 
     def test_api_options_preflight(self):
-        """测试 /api/* 接口的 OPTIONS 预检请求"""
+        """测试 /api/v1/* 接口的 OPTIONS 预检请求"""
         origin = 'http://localhost:3000'
         response = self.client.options(
-            '/api/parse',
+            '/api/v1/parse',
             headers={
                 'Origin': origin,
                 'Access-Control-Request-Method': 'POST',
@@ -30,6 +30,33 @@ class CorsTest(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertIn(response.headers.get('Access-Control-Allow-Origin'), ['*', origin])
         self.assertIn('POST', response.headers.get('Access-Control-Allow-Methods', ''))
+
+    def test_demo_parse_cors_not_allowed_in_web_mode(self):
+        """测试 Web 模式下 /api/parse 不对外开放跨域头，防止第三方网站跨域白嫖"""
+        origin = 'http://evil.com'
+        response = self.client.options(
+            '/api/parse',
+            headers={
+                'Origin': origin,
+                'Access-Control-Request-Method': 'POST',
+            },
+        )
+        self.assertIsNone(response.headers.get('Access-Control-Allow-Origin'))
+
+    def test_demo_parse_cors_allowed_in_api_only_mode(self):
+        """测试 API_ONLY 模式下 /api/parse 仍开放跨域头"""
+        api_only_app = create_app({'TESTING': True, 'API_ONLY': True})
+        api_only_client = api_only_app.test_client()
+        origin = 'http://localhost:3000'
+        response = api_only_client.options(
+            '/api/parse',
+            headers={
+                'Origin': origin,
+                'Access-Control-Request-Method': 'POST',
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(response.headers.get('Access-Control-Allow-Origin'), ['*', origin])
 
     def test_non_api_route_cors_not_allowed(self):
         """测试非 /api/* 页面（如首页）不开放全站跨域头"""

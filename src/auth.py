@@ -5,6 +5,7 @@ import secrets
 import string
 from datetime import datetime, timezone
 from functools import wraps
+from urllib.parse import urlparse
 from zoneinfo import ZoneInfo
 
 from flask import Blueprint, current_app, flash, g, jsonify, redirect, render_template, request, session, url_for
@@ -150,12 +151,34 @@ def consume_email_code(db, email, purpose="register"):
     db.execute("DELETE FROM email_verification_codes WHERE email = ? AND purpose = ?", (email, purpose))
 
 
+def _safe_local_redirect(target, fallback):
+    """仅允许跳转至本站同源相对路径，防止开放重定向。"""
+    if not target or not isinstance(target, str):
+        return fallback
+    target = target.strip()
+    if not target or "\\" in target:
+        return fallback
+    parsed = urlparse(target)
+    if parsed.scheme or parsed.netloc:
+        if parsed.scheme not in {"http", "https"}:
+            return fallback
+        if parsed.netloc.lower() != (request.host or "").lower():
+            return fallback
+        local_path = parsed.path or "/"
+        if parsed.query:
+            local_path = f"{local_path}?{parsed.query}"
+        return local_path
+    if not target.startswith("/") or target.startswith("//"):
+        return fallback
+    return target
+
+
 def csrf_protected(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
         if not validate_csrf():
             flash("页面已过期，请重试", "error")
-            return redirect(request.referrer or url_for("web.index"))
+            return redirect(_safe_local_redirect(request.referrer, url_for("web.index")))
         return view(*args, **kwargs)
     return wrapped
 
@@ -184,9 +207,15 @@ def admin_required(view):
 @bp.before_app_request
 def load_logged_in_user():
     user_id = session.get("user_id")
-    g.user = None if user_id is None else get_db().execute(
-        "SELECT * FROM users WHERE id = ?", (user_id,)
-    ).fetchone()
+    if user_id is None:
+        g.user = None
+        return
+    user = get_db().execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+    if user is None or not user["active"]:
+        session.clear()
+        g.user = None
+        return
+    g.user = user
 
 
 def _client_ip():
@@ -482,10 +511,8 @@ def change_password():
         db.commit()
         flash("密码修改成功", "success")
 
-    target = request.referrer
-    if not target:
-        target = url_for("admin.dashboard") if g.user["role"] == "admin" else url_for("portal.dashboard")
-    return redirect(target)
+    fallback = url_for("admin.dashboard") if g.user["role"] == "admin" else url_for("portal.dashboard")
+    return redirect(_safe_local_redirect(request.referrer, fallback))
 
 
 
@@ -541,7 +568,7 @@ def format_local_date(value):
 
 
 def api_base_url():
-    """获取对外 API 基础根地址，智能识别反向代理协议（如 Nginx X-Forwarded-Proto）并自适应环境。"""
+    """获取对外 API 基础根地址，仅在显式信任反代头时读取 X-Forwarded-*。"""
     import os
     env_base = os.getenv("API_BASE_URL") or os.getenv("BASE_URL")
     if env_base:
@@ -549,8 +576,14 @@ def api_base_url():
     try:
         if not request:
             return "http://localhost:8051/"
-        proto = request.headers.get("X-Forwarded-Proto", request.scheme)
-        host = request.headers.get("X-Forwarded-Host", request.host)
+        trust_proxy = bool(current_app and current_app.config.get("TRUST_PROXY_HEADERS"))
+        if trust_proxy:
+            raw_proto = (request.headers.get("X-Forwarded-Proto") or request.scheme).split(",")[0].strip().lower()
+            proto = raw_proto if raw_proto in {"http", "https"} else request.scheme
+            host = (request.headers.get("X-Forwarded-Host") or request.host).split(",")[0].strip() or request.host
+        else:
+            proto = request.scheme
+            host = request.host
         return f"{proto}://{host}/"
     except RuntimeError:
         return "http://localhost:8051/"

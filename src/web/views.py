@@ -1,4 +1,5 @@
 from flask import Blueprint, redirect, render_template, session, url_for
+from src.api.access import generate_frontend_token
 from src.db import get_db, setting
 
 bp = Blueprint('web', __name__)
@@ -24,4 +25,5 @@ def index():
         api_enabled=api_enabled,
         demo_enabled=demo_enabled,
         parser_enabled=api_enabled and demo_enabled,
+        frontend_token=generate_frontend_token(),
     )

@@ -10,13 +10,18 @@ from src.utils.parser_transport import (
 from src.api.response import make_response
 from src.db import refund_user_credit, reserve_user_credit
 from src.api.access import (
+    DEMO_GLOBAL_RATE_LIMIT_PER_MIN,
     authenticate_api_key,
-    consume_rate_limit,
+    consume_rate_limits,
+    demo_concurrency_slot,
     demo_enabled,
     get_client_ip,
     global_api_enabled,
+    homepage_enabled,
     platform_access,
     record_request,
+    verify_frontend_token,
+    verify_same_origin_request,
 )
 
 bp = Blueprint('parse', __name__)
@@ -37,17 +42,39 @@ def parse():
         return make_response(503, 'API 服务已暂停', None, False, 'API_DISABLED'), 503
     is_api_only = bool(current_app and current_app.config.get('API_ONLY'))
     if not is_api_only:
-        if not demo_enabled():
+        if request.method != 'POST':
+            return make_response(405, '仅支持 POST 请求', None, False, 'METHOD_NOT_ALLOWED'), 405
+        if not homepage_enabled() or not demo_enabled():
             return make_response(403, '在线体验暂未开放', None, False, 'DEMO_DISABLED'), 403
+        enforce_security = bool(
+            current_app and current_app.config.get('ENFORCE_DEMO_SECURITY', not current_app.testing)
+        )
+        if enforce_security:
+            if not verify_same_origin_request():
+                record_request(None, None, request.path, 403, 'FORBIDDEN_ORIGIN', 0)
+                return make_response(403, '禁止非本站来源直接调用体验接口', None, False, 'FORBIDDEN_ORIGIN'), 403
+            if not verify_frontend_token():
+                record_request(None, None, request.path, 403, 'INVALID_FRONTEND_TOKEN', 0)
+                return make_response(403, '缺少或无效的前台访问令牌，请刷新页面后重试', None, False, 'INVALID_FRONTEND_TOKEN'), 403
         data = request.get_json(silent=True)
         if not isinstance(data, dict):
             return make_response(400, '请求体必须是 JSON 对象', None, False, 'INVALID_REQUEST'), 400
         if data.get('website'):
             return make_response(400, '非法请求', None, False, 'INVALID_REQUEST'), 400
-        if not (current_app and current_app.testing):
+        if enforce_security:
             client_ip = get_client_ip()
-            if not consume_rate_limit(f"demo_ip:{client_ip}", 5, window_seconds=60):
+            exceeded = consume_rate_limits([
+                (f"demo_ip:{client_ip}", 5, 60),
+                ("demo_global", DEMO_GLOBAL_RATE_LIMIT_PER_MIN, 60),
+            ])
+            if exceeded is not None:
+                record_request(None, None, request.path, 429, 'RATE_LIMITED', 0)
                 return make_response(429, '体验解析过于频繁，请 1 分钟后再试', None, False, 'RATE_LIMITED'), 429
+            with demo_concurrency_slot(client_ip) as acquired:
+                if not acquired:
+                    record_request(None, None, request.path, 429, 'TOO_MANY_CONCURRENT_REQUESTS', 0)
+                    return make_response(429, '当前体验解析并发较高，请稍后再试', None, False, 'TOO_MANY_CONCURRENT_REQUESTS'), 429
+                return _execute_parse(data.get('text') or data.get('url'), None)
         return _execute_parse(data.get('text') or data.get('url'), None)
 
     # API_ONLY 模式：完全无限制，支持 GET/POST (JSON/Form/Query)

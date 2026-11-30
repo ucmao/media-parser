@@ -1285,7 +1285,7 @@ def export_logs():
     cursor = db.execute(
         f"SELECT l.*, u.username, k.key FROM request_logs l "
         f"LEFT JOIN users u ON u.id=l.user_id LEFT JOIN api_keys k ON k.id=l.api_key_id "
-        f"{where_sql} ORDER BY l.id DESC",
+        f"{where_sql} ORDER BY l.id DESC LIMIT 50000",
         params,
     )
     while rows := cursor.fetchmany(1000):
