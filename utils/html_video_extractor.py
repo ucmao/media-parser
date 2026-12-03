@@ -132,7 +132,10 @@ class HtmlVideoExtractor:
 
         # 匹配 <meta property="..." content="..."> 或 <meta name="..." content="...">
         meta_matches = re.findall(r'<meta\s+[^>]*?(?:name|property)\s*=\s*["\']([^"\']+)["\'][^>]*?content\s*=\s*["\']([^"\']+)["\']', html, re.IGNORECASE)
-        meta_matches += re.findall(r'<meta\s+[^>]*?content\s*=\s*["\']([^"\']+)["\'][^>]*?(?:name|property)\s*=\s*["\']([^"\']+)["\']', html, re.IGNORECASE)
+        meta_matches += [
+            (name, content)
+            for content, name in re.findall(r'<meta\s+[^>]*?content\s*=\s*["\']([^"\']+)["\'][^>]*?(?:name|property)\s*=\s*["\']([^"\']+)["\']', html, re.IGNORECASE)
+        ]
 
         for name, content in meta_matches:
             name_lower = name.lower()

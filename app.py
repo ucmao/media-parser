@@ -84,7 +84,7 @@ def create_app(config=None):
     if not app.testing:
         manager.start()
         from src.utils.cookie_registry import start_auto_inspector
-        start_auto_inspector()
+        start_auto_inspector(app=app)
 
     # 跨域配置：Web 模式下仅对 /api/v1/* 与 /api/health 开放跨域，防止第三方网站跨域白嫖 /api/parse；
     # API_ONLY 模式下对全部 /api/* 开放，支持通过环境变量 CORS_ORIGINS 自定义。

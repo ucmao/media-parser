@@ -45,20 +45,28 @@ class SQLiteRateLimiter:
         now_time = int(time.time())
         exceeded = None
         with transaction(immediate=True) as db:
+            # 先校验全部维度是否超限，避免单维度被拦截时仍递增其他共享维度（如 demo_global / 日额度）
             for subject, limit, window_seconds in normalized:
                 bucket_start = (now_time // window_seconds) * window_seconds
                 bucket_subject = f"{subject}:{window_seconds}"
-                db.execute(
-                    "INSERT INTO rate_limit_buckets(subject,bucket_second,count) VALUES(?,?,1) "
-                    "ON CONFLICT(subject,bucket_second) DO UPDATE SET count=count+1",
-                    (bucket_subject, bucket_start),
-                )
-                count = db.execute(
+                row = db.execute(
                     "SELECT count FROM rate_limit_buckets WHERE subject=? AND bucket_second=?",
                     (bucket_subject, bucket_start),
-                ).fetchone()["count"]
-                if exceeded is None and count > limit:
+                ).fetchone()
+                current_count = row["count"] if row else 0
+                if current_count >= limit:
                     exceeded = (subject, limit)
+                    break
+
+            if exceeded is None:
+                for subject, limit, window_seconds in normalized:
+                    bucket_start = (now_time // window_seconds) * window_seconds
+                    bucket_subject = f"{subject}:{window_seconds}"
+                    db.execute(
+                        "INSERT INTO rate_limit_buckets(subject,bucket_second,count) VALUES(?,?,1) "
+                        "ON CONFLICT(subject,bucket_second) DO UPDATE SET count=count+1",
+                        (bucket_subject, bucket_start),
+                    )
 
             if random.randint(1, 100) == 1:
                 db.execute(

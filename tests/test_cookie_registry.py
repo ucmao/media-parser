@@ -164,6 +164,27 @@ class CookieRegistryTest(unittest.TestCase):
         self.assertTrue(any("抖音" in f for f in findings))
         self.assertTrue(any("SUB" in f for f in findings))
 
+    def test_auto_loop_enters_app_context(self):
+        """后台巡检循环传入 Flask app 时必须在 app_context 内执行 run_auto_check。"""
+        from flask import Flask, has_app_context
+
+        test_app = Flask(__name__)
+        in_context = []
+
+        class _BreakLoop(BaseException):
+            pass
+
+        def fake_run_and_stop():
+            in_context.append(has_app_context())
+            raise _BreakLoop()
+
+        with patch("src.utils.cookie_registry.time.sleep", return_value=None), \
+             patch("src.utils.cookie_registry.run_auto_check", side_effect=fake_run_and_stop):
+            with self.assertRaises(_BreakLoop):
+                cookie_registry._auto_loop(1, app=test_app)
+
+        self.assertEqual(in_context, [True])
+
 
 class _SilentDB:
     """吞掉 record_probe 写入的假 DB。"""

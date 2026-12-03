@@ -483,11 +483,15 @@ def run_auto_check():
     return findings
 
 
-def _auto_loop(interval):
+def _auto_loop(interval, app=None):
     while True:
         time.sleep(interval)
         try:
-            run_auto_check()
+            if app is not None:
+                with app.app_context():
+                    run_auto_check()
+            else:
+                run_auto_check()
         except Exception:
             logger.exception("Cookie 自动巡检异常")
 
@@ -496,13 +500,13 @@ _auto_started = threading.Lock()
 _auto_thread = None
 
 
-def start_auto_inspector(interval=AUTO_CHECK_INTERVAL_SECONDS):
+def start_auto_inspector(interval=AUTO_CHECK_INTERVAL_SECONDS, app=None):
     """启动自动巡检守护线程（幂等，testing 环境由调用方跳过）。"""
     global _auto_thread
     with _auto_started:
         if _auto_thread and _auto_thread.is_alive():
             return
         _auto_thread = threading.Thread(
-            target=_auto_loop, args=(interval,), daemon=True, name="cookie-auto-inspector",
+            target=_auto_loop, args=(interval, app), daemon=True, name="cookie-auto-inspector",
         )
         _auto_thread.start()

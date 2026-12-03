@@ -459,6 +459,36 @@ class WebFetcherTest(unittest.TestCase):
         self.assertIsNone(WebFetcher.fetch_redirect_url(None))
         self.assertIsNone(WebFetcher.fetch_redirect_url("", max_redirects=0))
 
+    def test_preserves_merged_xianyu_and_kugou_parameters(self):
+        xianyu_url = "https://www.goofish.com/item?id=1&shareurl=abc&short_name=xyz&sp_tk=tok&noise=1"
+        res_xy = UrlParser.extract_video_address(xianyu_url)
+        self.assertIn("id=1", res_xy)
+        self.assertIn("shareurl=abc", res_xy)
+        self.assertIn("short_name=xyz", res_xy)
+        self.assertIn("sp_tk=tok", res_xy)
+        self.assertNotIn("noise=1", res_xy)
+
+        kugou_url = "https://t1.kugou.com/song.html?hash=abc&chl=weixin&noise=1"
+        res_kg = UrlParser.extract_video_address(kugou_url)
+        self.assertIn("hash=abc", res_kg)
+        self.assertIn("chl=weixin", res_kg)
+        self.assertNotIn("noise=1", res_kg)
+
+    def test_html_video_extractor_meta_content_before_property(self):
+        from utils.html_video_extractor import HtmlVideoExtractor
+
+        html = (
+            '<html><head>'
+            '<meta content="测试标题" property="og:title">'
+            '<meta content="https://cdn.example.com/cover.jpg" property="og:image">'
+            '<meta content="https://cdn.example.com/video.mp4" property="og:url">'
+            '</head></html>'
+        )
+        extracted = HtmlVideoExtractor._extract_from_meta(html)
+        self.assertEqual(extracted["title"], "测试标题")
+        self.assertEqual(extracted["cover_url"], "https://cdn.example.com/cover.jpg")
+        self.assertEqual(extracted["video_url"], "https://cdn.example.com/video.mp4")
+
 
 if __name__ == "__main__":
     unittest.main()
