@@ -1,7 +1,11 @@
 import os
 import secrets
-import fcntl
 from datetime import timedelta
+
+try:
+    import fcntl
+except ImportError:  # Windows 等非 POSIX 环境优雅降级
+    fcntl = None
 from flask import Flask
 from flask_cors import CORS
 from src.api.parse import bp as api_bp
@@ -23,7 +27,8 @@ def _load_or_create_secret(data_dir):
     try:
         descriptor = os.open(secret_path, os.O_RDWR | os.O_CREAT, 0o600)
         with os.fdopen(descriptor, "r+", encoding="utf-8") as secret_file:
-            fcntl.flock(secret_file.fileno(), fcntl.LOCK_EX)
+            if fcntl is not None:
+                fcntl.flock(secret_file.fileno(), fcntl.LOCK_EX)
             saved = secret_file.read().strip()
             if saved:
                 return saved
@@ -124,7 +129,18 @@ def create_app(config=None):
     return app
 
 
-app = create_app()
+_default_app = None
+
+
+def __getattr__(name):
+    """懒加载默认应用实例，避免 import app.create_app 时触发生产数据库初始化与后台线程。"""
+    global _default_app
+    if name == "app":
+        if _default_app is None:
+            _default_app = create_app()
+        return _default_app
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
 
 if __name__ == '__main__':
-    app.run(host='0.0.0.0', port=int(os.getenv('WEB_PORT', '8051')))
+    create_app().run(host='0.0.0.0', port=int(os.getenv('WEB_PORT', '8051')))

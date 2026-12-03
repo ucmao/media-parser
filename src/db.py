@@ -71,6 +71,13 @@ CREATE TABLE IF NOT EXISTS rate_limit_buckets (
     count INTEGER NOT NULL,
     PRIMARY KEY(subject, bucket_second)
 );
+CREATE TABLE IF NOT EXISTS demo_inflight (
+    token TEXT PRIMARY KEY,
+    client_ip TEXT NOT NULL,
+    expires_at REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_demo_inflight_ip ON demo_inflight(client_ip);
+CREATE INDEX IF NOT EXISTS idx_demo_inflight_exp ON demo_inflight(expires_at);
 CREATE TABLE IF NOT EXISTS email_verification_codes (
     email TEXT NOT NULL COLLATE NOCASE,
     purpose TEXT NOT NULL,

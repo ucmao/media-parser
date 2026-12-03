@@ -11,11 +11,14 @@
 不占用 worker 与限流额度；"强制无 Cookie"通过 ContextVar 隔离当前解析的凭据读取，不改动其他请求。
 """
 
+from datetime import datetime, timezone
 import threading
 import time
 
+from flask import has_app_context
+
 from configs.logging_config import get_logger
-from src.db import setting
+from src.db import get_db, setting
 from src.parser_factory import ParserFactory
 from src.utils import cookie_registry
 from src.utils.cookie_manager import without_platform_cookies as _no_cookie
@@ -58,15 +61,22 @@ def _parse_media(share_url, expected_platforms):
                 "detail": f"期望 {'/'.join(expected_platforms)}，实际 {platform}"}
     real_url = UrlParser.extract_video_address(redirect_url)
     parser = ParserFactory.create_parser(platform, real_url)
-
-    result = {
-        "title": parser.get_title_content(),
-        "video_url": parser.get_real_video_url(),
-        "video_list": _safe(parser.get_video_list) or [],
-        "cover_url": parser.get_cover_photo_url(),
-        "image_list": _safe(parser.get_image_list) or [],
-        "audio_url": _safe(parser.get_audio_url),
-    }
+    try:
+        result = {
+            "title": parser.get_title_content(),
+            "video_url": parser.get_real_video_url(),
+            "video_list": _safe(parser.get_video_list) or [],
+            "cover_url": parser.get_cover_photo_url(),
+            "image_list": _safe(parser.get_image_list) or [],
+            "audio_url": _safe(parser.get_audio_url),
+        }
+    finally:
+        sess = getattr(parser, "session", None)
+        if sess is not None and callable(getattr(sess, "close", None)):
+            try:
+                sess.close()
+            except Exception:
+                pass
     live_urls = [
         img.get("live_photo_url") for img in result["image_list"]
         if isinstance(img, dict) and img.get("live_photo_url")
@@ -124,6 +134,28 @@ _probe_lock = threading.Lock()
 _last_probe_at = {}
 
 
+def _debounced_in_db(platform_key):
+    """跨 worker 防抖：查询 SQLite 中该平台最近一次真实探针时间。"""
+    if not has_app_context():
+        return False
+    try:
+        row = get_db().execute(
+            "SELECT probed_at FROM cookie_probe_records "
+            "WHERE platform_key = ? AND trigger_type = 'probe' "
+            "ORDER BY probed_at DESC, id DESC LIMIT 1",
+            (platform_key,),
+        ).fetchone()
+        if not row or not row["probed_at"]:
+            return False
+        parsed = datetime.fromisoformat(str(row["probed_at"]).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        elapsed = (datetime.now(timezone.utc) - parsed.astimezone(timezone.utc)).total_seconds()
+        return 0 <= elapsed < PROBE_DEBOUNCE_SECONDS
+    except Exception:
+        return False
+
+
 def probe_platform(platform_key, force=False):
     """对单平台执行双跑对照探针。返回 {status, detail, duration_ms}。"""
     entry = cookie_registry.get_entry(platform_key)
@@ -140,7 +172,8 @@ def probe_platform(platform_key, force=False):
 
     with _probe_lock:
         last = _last_probe_at.get(platform_key)
-        if not force and last is not None and (time.monotonic() - last) < PROBE_DEBOUNCE_SECONDS:
+        debounced_local = last is not None and (time.monotonic() - last) < PROBE_DEBOUNCE_SECONDS
+        if not force and (debounced_local or _debounced_in_db(platform_key)):
             return {"status": "debounced",
                     "detail": {"error": f"距上次探针不足 {PROBE_DEBOUNCE_SECONDS // 60} 分钟，已跳过（防风控）"},
                     "duration_ms": 0}

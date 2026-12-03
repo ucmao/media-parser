@@ -272,7 +272,34 @@ def verify_same_origin_request():
 
 @contextmanager
 def demo_concurrency_slot(client_ip, max_per_ip=DEMO_MAX_CONCURRENT_PER_IP, max_global=DEMO_MAX_CONCURRENT_GLOBAL):
-    """限制在线体验接口的单 IP 并发与全局并发，避免耗尽 worker 与代理池。"""
+    """限制在线体验接口的单 IP 并发与全局并发，通过 SQLite 在多 worker 间共享状态。"""
+    if has_app_context():
+        token = secrets.token_hex(12)
+        now = time.time()
+        acquired = False
+        with transaction(immediate=True) as db:
+            db.execute("DELETE FROM demo_inflight WHERE expires_at <= ?", (now,))
+            ip_count = db.execute(
+                "SELECT COUNT(*) FROM demo_inflight WHERE client_ip = ?", (client_ip,)
+            ).fetchone()[0]
+            global_count = db.execute("SELECT COUNT(*) FROM demo_inflight").fetchone()[0]
+            if ip_count < max_per_ip and global_count < max_global:
+                db.execute(
+                    "INSERT INTO demo_inflight(token, client_ip, expires_at) VALUES (?, ?, ?)",
+                    (token, client_ip, now + 120.0),
+                )
+                acquired = True
+        try:
+            yield acquired
+        finally:
+            if acquired:
+                try:
+                    with transaction(immediate=True) as db:
+                        db.execute("DELETE FROM demo_inflight WHERE token = ?", (token,))
+                except Exception:
+                    pass
+        return
+
     global _demo_inflight_global
     acquired = False
     with _demo_concurrency_lock:

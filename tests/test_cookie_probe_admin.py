@@ -118,3 +118,19 @@ class CookieProbeAdminTest(unittest.TestCase):
         self.assertEqual(item["status"], "healthy")
         self.assertTrue(item["last_probe"]["probed_at"])
         self.assertGreaterEqual(overview["summary"]["healthy"], 1)
+
+        # 模拟跨 worker（清空本进程内存字典），仍应命中 SQLite 中的 5 分钟防抖记录
+        _last_probe_at.clear()
+        third = self.post("probe", platform="weibo")
+        self.assertEqual(third.status_code, 429)
+
+    def test_cookie_api_accepts_json_with_csrf_header(self):
+        with self.client.session_transaction() as session:
+            session["csrf_token"] = "json-csrf"
+        res = self.client.post(
+            "/admin/api/cookies/field-check",
+            json={"platform": "weibo"},
+            headers={"X-CSRF-Token": "json-csrf"},
+        )
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.json["succ"])

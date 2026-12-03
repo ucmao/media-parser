@@ -44,9 +44,13 @@ def csrf_token():
 
 
 def validate_csrf():
-    supplied = request.form.get("csrf_token")
+    supplied = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token")
+    if not supplied and request.is_json:
+        payload = request.get_json(silent=True)
+        if isinstance(payload, dict):
+            supplied = payload.get("csrf_token")
     expected = session.get("csrf_token")
-    if not supplied or not expected:
+    if not supplied or not expected or not isinstance(supplied, str):
         return False
     return hmac.compare_digest(supplied, expected)
 
@@ -519,7 +523,10 @@ def user_is_expired(user):
     if not user["expires_at"]:
         return False
     try:
-        return datetime.fromisoformat(user["expires_at"]).replace(tzinfo=timezone.utc) <= datetime.now(timezone.utc)
+        parsed = datetime.fromisoformat(str(user["expires_at"]).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc) <= datetime.now(timezone.utc)
     except ValueError:
         return True
 

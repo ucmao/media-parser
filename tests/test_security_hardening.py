@@ -295,6 +295,31 @@ class SecurityHardeningTest(unittest.TestCase):
         with self.app.app_context():
             self.assertEqual(get_db().execute("SELECT credits FROM users WHERE id=?", (user_id,)).fetchone()["credits"], 1010)
 
+    def test_demo_concurrency_slot_uses_sqlite_and_releases(self):
+        from src.api.access import demo_concurrency_slot
+
+        with self.app.app_context():
+            with demo_concurrency_slot("10.0.0.1", max_per_ip=1, max_global=2) as ok1:
+                self.assertTrue(ok1)
+                self.assertEqual(get_db().execute("SELECT COUNT(*) FROM demo_inflight").fetchone()[0], 1)
+                with demo_concurrency_slot("10.0.0.1", max_per_ip=1, max_global=2) as ok2:
+                    self.assertFalse(ok2)
+                with demo_concurrency_slot("10.0.0.2", max_per_ip=1, max_global=2) as ok3:
+                    self.assertTrue(ok3)
+                    with demo_concurrency_slot("10.0.0.3", max_per_ip=1, max_global=2) as ok4:
+                        self.assertFalse(ok4)
+            self.assertEqual(get_db().execute("SELECT COUNT(*) FROM demo_inflight").fetchone()[0], 0)
+
+    def test_user_is_expired_respects_timezone_offset(self):
+        from datetime import datetime, timedelta, timezone
+        from src.auth import user_is_expired
+
+        # 未来 1 小时（以 +08:00 偏移表示）不应被误判为已过期
+        future_bj = (datetime.now(timezone(timedelta(hours=8))) + timedelta(hours=1)).isoformat(timespec="seconds")
+        past_bj = (datetime.now(timezone(timedelta(hours=8))) - timedelta(hours=1)).isoformat(timespec="seconds")
+        self.assertFalse(user_is_expired({"role": "user", "expires_at": future_bj}))
+        self.assertTrue(user_is_expired({"role": "user", "expires_at": past_bj}))
+
 
 if __name__ == "__main__":
     unittest.main()
