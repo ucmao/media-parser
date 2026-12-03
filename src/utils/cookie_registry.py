@@ -357,7 +357,7 @@ def passive_signal(platform_key, hours=24):
         f"SELECT COUNT(*) AS total, "
         f"SUM(CASE WHEN ({like_clauses}) THEN 1 ELSE 0 END) AS cookie_required "
         f"FROM request_logs WHERE platform IN ({placeholders}) "
-        f"AND created_at >= datetime('now', '-{int(hours)} hours')",
+        f"AND datetime(created_at) >= datetime('now', '-{int(hours)} hours')",
         tuple(entry["log_names"]),
     ).fetchone()
     return {

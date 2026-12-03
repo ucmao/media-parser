@@ -106,6 +106,7 @@ class CookieRegistryTest(unittest.TestCase):
         self.assertEqual(signal, {"total": 10, "cookie_required": 7})
         self.assertIn("抖音", fake.params)
         self.assertIn("COOKIE_REQUIRED", fake.sql)
+        self.assertIn("datetime(created_at)", fake.sql)
 
     def test_overview_serializes_and_sorts(self):
         class FakeDB:

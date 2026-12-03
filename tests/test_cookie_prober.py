@@ -84,6 +84,16 @@ class ProbePlatformTest(unittest.TestCase):
             second = probe_platform("douyin")
         self.assertEqual(second["status"], "debounced")
 
+    def test_first_probe_not_debounced_on_low_monotonic_clock(self):
+        """容器刚启动时 time.monotonic() < 300，首次探针不应被误判防抖。"""
+        with patch("src.utils.cookie_prober.time.monotonic", return_value=12.5), \
+             patch("src.utils.cookie_registry.get_cookie_source", return_value="database"), \
+             patch("src.utils.cookie_prober._canary_url", return_value="https://v.douyin.com/x/"), \
+             patch.object(cookie_registry, "record_probe"), \
+             patch("src.utils.cookie_prober._run_parse", return_value=_ok_result()):
+            first = probe_platform("douyin")
+        self.assertEqual(first["status"], "unverified")
+
     def test_full_probe_records_and_judges(self):
         calls = []
 

@@ -205,6 +205,96 @@ class SecurityHardeningTest(unittest.TestCase):
         self.assertEqual(res.headers.get("X-Frame-Options"), "SAMEORIGIN")
         self.assertEqual(res.headers.get("Referrer-Policy"), "strict-origin-when-cross-origin")
 
+    def test_login_rejects_backslash_open_redirect(self):
+        with self.app.app_context():
+            db = get_db()
+            db.execute(
+                "INSERT INTO users(username,password_hash,role,active,qps_limit,credits,created_at) "
+                "VALUES(?,?,?,?,?,?,?)",
+                ("redirect_user", generate_password_hash("password123"), "user", 1, 2, 100, utcnow()),
+            )
+            db.commit()
+
+        with self.client.session_transaction() as sess:
+            sess["csrf_token"] = "login-csrf"
+
+        res = self.client.post(
+            "/auth/login?next=/\\evil.example.com",
+            data={
+                "csrf_token": "login-csrf",
+                "username": "redirect_user",
+                "password": "password123",
+            },
+        )
+        self.assertEqual(res.status_code, 302)
+        self.assertEqual(res.headers.get("Location"), "/console")
+
+    def test_admin_batch_credits_validation_and_commas(self):
+        with self.app.app_context():
+            db = get_db()
+            admin_id = db.execute(
+                "INSERT INTO users(username,password_hash,role,active,qps_limit,credits,created_at) "
+                "VALUES(?,?,?,?,?,?,?)",
+                ("boss", generate_password_hash("admin123"), "admin", 1, 20, -1, utcnow()),
+            ).lastrowid
+            user_id = db.execute(
+                "INSERT INTO users(username,password_hash,role,active,qps_limit,credits,created_at) "
+                "VALUES(?,?,?,?,?,?,?)",
+                ("member", generate_password_hash("member123"), "user", 1, 2, 10, utcnow()),
+            ).lastrowid
+            db.commit()
+
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = admin_id
+            sess["csrf_token"] = "batch-csrf"
+
+        # 1. 勾选模式带千分位逗号应正常解析为 1000
+        res1 = self.client.post(
+            "/admin/users/batch",
+            data={
+                "csrf_token": "batch-csrf",
+                "action": "adjust_credits",
+                "select_mode": "page",
+                "ids": str(user_id),
+                "credits_mode": "add",
+                "credits_amount": "1,000",
+            },
+        )
+        self.assertEqual(res1.status_code, 302)
+        with self.app.app_context():
+            self.assertEqual(get_db().execute("SELECT credits FROM users WHERE id=?", (user_id,)).fetchone()["credits"], 1010)
+
+        # 2. add 传负数必须被拒绝，不能把用户扣成 -1（无限额度）
+        res2 = self.client.post(
+            "/admin/users/batch",
+            data={
+                "csrf_token": "batch-csrf",
+                "action": "adjust_credits",
+                "select_mode": "page",
+                "ids": str(user_id),
+                "credits_mode": "add",
+                "credits_amount": "-1011",
+            },
+        )
+        self.assertEqual(res2.status_code, 302)
+        with self.app.app_context():
+            self.assertEqual(get_db().execute("SELECT credits FROM users WHERE id=?", (user_id,)).fetchone()["credits"], 1010)
+
+        # 3. set 传小于 -1 的值必须被拒绝
+        res3 = self.client.post(
+            "/admin/users/batch",
+            data={
+                "csrf_token": "batch-csrf",
+                "action": "adjust_credits",
+                "select_mode": "all",
+                "credits_mode": "set",
+                "credits_amount": "-5",
+            },
+        )
+        self.assertEqual(res3.status_code, 302)
+        with self.app.app_context():
+            self.assertEqual(get_db().execute("SELECT credits FROM users WHERE id=?", (user_id,)).fetchone()["credits"], 1010)
+
 
 if __name__ == "__main__":
     unittest.main()

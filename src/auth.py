@@ -464,14 +464,10 @@ def login():
                 session.clear()
                 session["user_id"] = user["id"]
                 session.permanent = request.form.get("remember_me") in {"1", "on", "true"}
-                target = request.args.get("next", "")
-                if (
-                    not target.startswith("/")
-                    or target.startswith("//")
-                    or target.startswith("/auth/")
-                    or (user["role"] != "admin" and target.startswith("/admin"))
-                ):
-                    target = url_for("admin.dashboard") if user["role"] == "admin" else url_for("portal.dashboard")
+                default_target = url_for("admin.dashboard") if user["role"] == "admin" else url_for("portal.dashboard")
+                target = _safe_local_redirect(request.args.get("next", ""), default_target)
+                if target.startswith("/auth/") or (user["role"] != "admin" and target.startswith("/admin")):
+                    target = default_target
                 return redirect(target)
     return render_template(
         "auth/login.html",

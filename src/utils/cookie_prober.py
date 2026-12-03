@@ -139,9 +139,8 @@ def probe_platform(platform_key, force=False):
                 "duration_ms": 0}
 
     with _probe_lock:
-        last = _last_probe_at.get(platform_key, 0)
-        elapsed = time.monotonic() - last
-        if not force and elapsed < PROBE_DEBOUNCE_SECONDS:
+        last = _last_probe_at.get(platform_key)
+        if not force and last is not None and (time.monotonic() - last) < PROBE_DEBOUNCE_SECONDS:
             return {"status": "debounced",
                     "detail": {"error": f"距上次探针不足 {PROBE_DEBOUNCE_SECONDS // 60} 分钟，已跳过（防风控）"},
                     "duration_ms": 0}
