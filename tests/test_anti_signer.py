@@ -27,6 +27,19 @@ class AntiSignerTest(unittest.TestCase):
         with patch.object(signer, "ctx", mock_ctx):
             self.assertEqual(signer.get_anti_content(), "")
 
+    def test_concurrent_token_generation_is_thread_safe(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        def worker(_):
+            return AntiSigner().get_anti_content()
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            tokens = list(pool.map(worker, range(8)))
+        self.assertEqual(len(tokens), 8)
+        for token in tokens:
+            self.assertTrue(token.startswith("0as"))
+            self.assertGreater(len(token), 100)
+
 
 if __name__ == "__main__":
     unittest.main()

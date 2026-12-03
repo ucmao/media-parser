@@ -144,8 +144,9 @@ class ProxyManager:
     @contextmanager
     def connection(self, write=False):
         # 独立连接，避免与请求积分事务或 Flask 的线程局部连接互相干扰。
-        db = sqlite3.connect(self.database, timeout=1, isolation_level=None)
+        db = sqlite3.connect(self.database, timeout=5, isolation_level=None)
         db.row_factory = sqlite3.Row
+        db.execute("PRAGMA busy_timeout = 5000")
         try:
             if write:
                 db.execute("BEGIN IMMEDIATE")
@@ -310,6 +311,18 @@ class ProxyManager:
         owner = uuid.uuid4().hex
         pool_size = self.pool_size
         interval = self.fetch_interval
+        # 先只读检查库存与冷却状态，避免库存充足或处于冷却期时仍频繁抢占 SQLite 写锁。
+        with self.connection() as db:
+            has_expiring = db.execute(
+                "SELECT 1 FROM proxy_addresses WHERE expires_at<=? LIMIT 1", (now + 20,)
+            ).fetchone()
+            if not has_expiring:
+                count = db.execute(
+                    "SELECT count(*) FROM proxy_addresses WHERE invalid=0 AND retired=0"
+                ).fetchone()[0]
+                row = db.execute("SELECT lease_until, next_fetch FROM proxy_coordination WHERE id=1").fetchone()
+                if count >= pool_size or row["lease_until"] > now or row["next_fetch"] > now:
+                    return False
         with self.connection(write=True) as db:
             db.execute("DELETE FROM proxy_addresses WHERE expires_at<=?", (now,))
             db.execute("UPDATE proxy_addresses SET retired=1 WHERE expires_at<=?", (now + 20,))
@@ -372,19 +385,35 @@ class ProxyManager:
 
     def maintain_once(self):
         now = time.time()
-        with self.connection(write=True) as db:
-            expired = db.execute("SELECT platform FROM proxy_platform_windows WHERE until_at<=?", (now,)).fetchall()
-            db.execute("DELETE FROM proxy_platform_windows WHERE until_at<=?", (now,))
-            db.execute("DELETE FROM proxy_active_uses WHERE until_at<=?", (now,))
-            needed = db.execute("SELECT 1 FROM proxy_platform_windows LIMIT 1").fetchone() or db.execute(
-                "SELECT 1 FROM proxy_active_uses LIMIT 1"
+        expired = []
+        with self.connection() as db:
+            has_expired_windows = db.execute(
+                "SELECT 1 FROM proxy_platform_windows WHERE until_at<=? LIMIT 1", (now,)
             ).fetchone()
+            has_expired_uses = db.execute(
+                "SELECT 1 FROM proxy_active_uses WHERE until_at<=? LIMIT 1", (now,)
+            ).fetchone()
+            needed = db.execute(
+                "SELECT 1 FROM proxy_platform_windows WHERE until_at>? LIMIT 1", (now,)
+            ).fetchone() or db.execute(
+                "SELECT 1 FROM proxy_active_uses WHERE until_at>? LIMIT 1", (now,)
+            ).fetchone()
+        if has_expired_windows or has_expired_uses:
+            with self.connection(write=True) as db:
+                if has_expired_windows:
+                    expired = db.execute(
+                        "SELECT platform FROM proxy_platform_windows WHERE until_at<=?", (now,)
+                    ).fetchall()
+                    db.execute("DELETE FROM proxy_platform_windows WHERE until_at<=?", (now,))
+                if has_expired_uses:
+                    db.execute("DELETE FROM proxy_active_uses WHERE until_at<=?", (now,))
         # 始终走代理时持续维持库存，避免高峰请求同步等待提取。
-        needed = needed or self.always
+        needed = bool(needed) or self.always
         for row in expired:
             logger.info("平台恢复直接访问：%s", row["platform"])
         if needed:
             self.replenish(time.monotonic() + 5)
+        return needed
 
     def start(self):
         if not self.enabled:
@@ -399,11 +428,13 @@ class ProxyManager:
 
     def _maintain(self):
         while not self._stop.is_set():
+            active = False
             try:
-                self.maintain_once()
+                active = bool(self.maintain_once())
             except Exception:
                 logger.exception("代理库存维护异常")
-            self._wake.wait(min(1.0, self.fetch_interval))
+            wait_seconds = min(1.0, self.fetch_interval) if active else 2.0
+            self._wake.wait(wait_seconds)
             self._wake.clear()
 
     def stop(self):
