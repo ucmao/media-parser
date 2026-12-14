@@ -278,6 +278,18 @@ class UrlParserTest(unittest.TestCase):
             with self.subTest(domain=domain):
                 self.assertEqual(UrlParser.get_platform(domain), "网易LOFTER")
 
+    def test_recognizes_bilibili_short_link_domains(self):
+        for url in [
+            "https://b23.tv/BV1GJ411x7h7",
+            "https://bili2233.cn/Wg2RMUm",
+            "https://bili2233.cn/ep1734683",
+            "https://bili22.cn/Wg2RMUm",
+            "https://bili23.cn/Wg2RMUm",
+            "https://bili33.cn/Wg2RMUm",
+        ]:
+            with self.subTest(url=url):
+                self.assertEqual(UrlParser.get_platform(url), "哔哩哔哩")
+
 
 class WebFetcherTest(unittest.TestCase):
     @staticmethod
@@ -408,6 +420,38 @@ class WebFetcherTest(unittest.TestCase):
             result,
             "https://m.dewu.com/rn-activity/community-share?trendId=514124663&shareId=8xEKQBm",
         )
+
+    def test_follows_bilibili_short_link_domains(self):
+        target = "https://www.bilibili.com/video/BV1QS4y1x7re?share_source=copy_web"
+        for short_url in (
+            "https://b23.tv/Wg2RMUm",
+            "https://bili2233.cn/Wg2RMUm",
+            "https://bili22.cn/Wg2RMUm",
+            "https://bili23.cn/Wg2RMUm",
+            "https://bili33.cn/Wg2RMUm",
+        ):
+            with self.subTest(short_url=short_url):
+                with patch("utils.web_fetcher.requests.get", return_value=self.response(target)) as get:
+                    result = WebFetcher.fetch_redirect_url(short_url)
+                get.assert_called_once()
+                self.assertEqual(result, "https://www.bilibili.com/video/BV1QS4y1x7re")
+
+    def test_follows_multi_hop_bilibili_short_link(self):
+        responses = [
+            self.response("https://bili2233.cn/Wg2RMUm", status_code=301),
+            self.response("https://www.bilibili.com/video/BV1QS4y1x7re", status_code=302),
+        ]
+        with patch("utils.web_fetcher.requests.get", side_effect=responses) as get:
+            result = WebFetcher.fetch_redirect_url("http://bili2233.cn/Wg2RMUm")
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(result, "https://www.bilibili.com/video/BV1QS4y1x7re")
+
+    def test_passes_standard_bilibili_url_through_without_fetching_page(self):
+        url = "https://www.bilibili.com/video/BV1QS4y1x7re?spm_id_from=333.1007"
+        with patch("utils.web_fetcher.requests.get") as get:
+            result = WebFetcher.fetch_redirect_url(url)
+        get.assert_not_called()
+        self.assertEqual(result, "https://www.bilibili.com/video/BV1QS4y1x7re")
 
     def test_stops_before_login_or_verification_page(self):
         for blocked_path in ("/login", "/404", "/captcha", "/verify", "/error"):

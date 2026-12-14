@@ -71,10 +71,12 @@ class BilibiliParser(BaseParser):
             return match.group(1)
         return None
 
+    SHORT_LINK_DOMAINS_RE = r"(?:b23\.tv|bili2233\.cn|bili22\.cn|bili23\.cn|bili33\.cn)"
+
     @staticmethod
     def _extract_aid(url):
         """从 URL 中提取 AV 号，例如 ``av117586188636547`` 或 ``aid=123``。"""
-        match = re.search(r"(?:/video/av|aid=)(\d+)", url or "", re.IGNORECASE)
+        match = re.search(rf"(?:/video/av|{BilibiliParser.SHORT_LINK_DOMAINS_RE}/av|aid=)(\d+)", url or "", re.IGNORECASE)
         if match:
             return match.group(1)
         return None
@@ -82,7 +84,7 @@ class BilibiliParser(BaseParser):
     @staticmethod
     def _extract_ep_id(url):
         """从 URL 中提取番剧/剧集 EP 号，例如 ``ep1231565``。"""
-        match = re.search(r"(?:bangumi/play/ep|b23\.tv/ep|ep_id=)(\d+)", url or "")
+        match = re.search(rf"(?:bangumi/play/ep|{BilibiliParser.SHORT_LINK_DOMAINS_RE}/ep|ep_id=)(\d+)", url or "")
         if match:
             return match.group(1)
         return None
@@ -90,7 +92,7 @@ class BilibiliParser(BaseParser):
     @staticmethod
     def _extract_season_id(url):
         """从 URL 中提取番剧 Season ID，例如 ``ss12345``。"""
-        match = re.search(r"(?:bangumi/play/ss|season_id=)(\d+)", url or "")
+        match = re.search(rf"(?:bangumi/play/ss|{BilibiliParser.SHORT_LINK_DOMAINS_RE}/ss|season_id=)(\d+)", url or "")
         if match:
             return match.group(1)
         return None

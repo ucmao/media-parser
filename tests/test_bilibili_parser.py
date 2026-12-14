@@ -233,6 +233,13 @@ class BilibiliParserTest(unittest.TestCase):
             self.assertIsNotNone(parser.terminal_error)
             self.assertEqual(parser.terminal_error["error_code"], "MEDIA_DELETED_OR_PRIVATE")
 
+    def test_extracts_ids_from_bilibili_short_link_domains(self):
+        for domain in ("b23.tv", "bili2233.cn", "bili22.cn", "bili23.cn", "bili33.cn"):
+            with self.subTest(domain=domain):
+                self.assertEqual(BilibiliParser._extract_ep_id(f"https://{domain}/ep1734683"), "1734683")
+                self.assertEqual(BilibiliParser._extract_season_id(f"https://{domain}/ss12345"), "12345")
+                self.assertEqual(BilibiliParser._extract_aid(f"https://{domain}/av170001"), "170001")
+
 
 if __name__ == "__main__":
     unittest.main()

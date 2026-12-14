@@ -13,7 +13,7 @@
   * 高清封面图 (Cover)
   * 视频标题与 UP 主/官方账号信息
 * **常见链接形态**：
-  * 短链接：`https://b23.tv/xxxx`、`https://b23.tv/ep3372237`
+  * 短链接：`https://b23.tv/xxxx`、`https://b23.tv/ep3372237`、`https://bili2233.cn/xxxx`（以及同系列 `bili22.cn`、`bili23.cn`、`bili33.cn`）
   * 网页端长链 (BV/AV)：`https://www.bilibili.com/video/BV1asTR6FEWu`、`https://www.bilibili.com/video/av170001`
   * 番剧/剧集长链：`https://www.bilibili.com/bangumi/play/ep1231565`、`https://www.bilibili.com/bangumi/play/ss12345`
   * 动态/Opus 链接：`https://t.bilibili.com/1245189054385881096` 或 `https://www.bilibili.com/opus/1245189054385881096`
