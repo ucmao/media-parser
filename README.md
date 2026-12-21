@@ -195,12 +195,23 @@ python app.py
 
 默认仅需用户名 + 密码注册；在 `.env` 中配置 `SMTP_*` 后，注册需邮箱验证码（可在后台关闭）。填写示例见 [`.env.example`](.env.example)。
 
-#### 4.4 部署在反向代理之后
+#### 4.4 部署在反向代理之后（Caddy / Nginx 等）
 
-使用 Nginx / Caddy 等反向代理时，建议设置：
+使用 Caddy、Nginx 等反向代理提供 HTTPS 时，只需在 `.env` 中设置：
 
 * `TRUST_PROXY_HEADERS=true`：从代理传递的请求头中获取真实客户端 IP，保证限流、IP 黑名单与注册防护按真实 IP 生效。
-* `API_BASE_URL=https://api.yourdomain.com`：控制台与接口文档中展示的对外访问地址。
+* `SESSION_COOKIE_SECURE=true`：启用 HTTPS 时建议开启，确保会话 Cookie 仅通过 HTTPS 传输。
+* `API_BASE_URL=https://api.yourdomain.com`：控制台与接口文档中展示的对外访问地址（可选）。
+
+以宿主机全局 Caddy 为例，在 `/etc/caddy/Caddyfile` 中添加即可自动启用 HTTPS：
+
+```caddyfile
+api.yourdomain.com {
+    reverse_proxy 127.0.0.1:8051
+}
+```
+
+> 建议在服务器防火墙 / 安全组中关闭 `8051` 端口的公网访问，仅开放 `80` / `443`，防止绕过反向代理伪造客户端 IP。
 
 ---
 
