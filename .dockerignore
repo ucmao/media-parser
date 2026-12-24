@@ -19,12 +19,10 @@ venv/
 .coverage
 htmlcov/
 
-# 本地数据与敏感文件,严禁打进镜像
+# Local data and sensitive files
 data/
 logs/
 downloads/
-报告/
-测试集/
 scripts/
 .claude/
 .agents/
