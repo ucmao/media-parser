@@ -1074,7 +1074,7 @@ class DouyinParser(BaseParser):
             return None
 
     def get_video_variants(self):
-        """仅利用作品详情中的 VID 构造备用入口，交给客户端跟随跳转。"""
+        """利用作品详情中的 VID 构造 ratio=default 原画/4K 备用入口，交给客户端跟随跳转。"""
         if self.is_music or self.is_collection or self.is_lvdetail or not self.data:
             return []
         detail = self.data.get('aweme_detail') or {}

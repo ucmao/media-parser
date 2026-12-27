@@ -682,7 +682,7 @@
                 if(source.value){
                     source.value = '';
                     selectVideo(index, autoplay);
-                    showToast('抖音默认源播放失败，已切回推荐来源', 'warning');
+                    showToast('抖音原画源播放失败，已切回推荐来源', 'warning');
                     return;
                 }
                 showVideoFallback(selectedUrl);
@@ -840,7 +840,7 @@
             source.selectedIndex = 0;
             if(currentVideoUrls.length === 1 && Array.isArray(data.video_variants)){
                 const variant = data.video_variants.find(item => item?.source === 'douyin_default' && item.url);
-                if(variant) source.add(new Option('抖音默认源', variant.url));
+                if(variant) source.add(new Option('抖音原画源 (最高4K)', variant.url));
             }
             source.classList.toggle('hidden', source.options.length === 1);
             videoTrack.replaceChildren();

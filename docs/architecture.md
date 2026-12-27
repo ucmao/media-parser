@@ -176,7 +176,7 @@ class ExampleParser(BaseParser):
 }
 ```
 
-抖音单视频可额外返回 [`data.video_variants`](api.md)，供客户端切换同一作品的播放来源。默认地址仍为 `data.video_url`，多视频列表继续使用 `data.video_list`。
+抖音单视频可额外返回 [`data.video_variants`](api.md)，供客户端按需切换同一作品的播放来源（如获取 `ratio=default` 抖音原画/最高 4K 备用源）。默认地址仍为 `data.video_url`，多视频列表继续使用 `data.video_list`。
 
 ### 错误响应示例 (`400 / 500`)
 ```json

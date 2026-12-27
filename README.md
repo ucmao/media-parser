@@ -38,6 +38,7 @@ Media-Parser是一款专为短视频创作者与开发者打造的**100%原生�
 * **极速轻量**：纯 HTTP 网络协议与底层算法逆向，免启动 Chromium/Playwright 等笨重浏览器，内存占用极低（<100MB），毫秒级极速响应。
 * **原生自主**：100% 本地代码闭环抓取，零外部商用 API 或第三方代解析依赖，数据链路自主可控，杜绝断流与隐私泄露风险。
 * **插件化解耦**：内置 `ParserFactory` 模块自动发现与工厂分发机制，50 个平台独立解耦，遵循统一的数据契约，新增与维护平台极度轻松（详见 [📖 系统架构与生命周期](docs/architecture.md)）。
+* **高清原画**：支持无水印高清视频、LivePhoto 实况图与原生 AI 字幕提取；抖音单视频额外提供 `ratio=default` 原画备用源（原片支持时可达 **4K 原画**）。
 * **开箱即用**：提供标准 JSON 接口、Web 体验页与轻量运营控制台，默认内置 SQLite，Docker Compose 一键构建。
 * **访问控制**：支持客户注册（可选 SMTP 邮箱验证码）、管理员配置有效期与积分、API Key 管理、全局与单平台开关、用户总量/单个密钥/平台全局三级 QPS 限流和调用日志。
 
@@ -203,16 +204,6 @@ python app.py
 * `SESSION_COOKIE_SECURE=true`：启用 HTTPS 时建议开启，确保会话 Cookie 仅通过 HTTPS 传输。
 * `API_BASE_URL=https://api.yourdomain.com`：控制台与接口文档中展示的对外访问地址（可选）。
 
-以宿主机全局 Caddy 为例，在 `/etc/caddy/Caddyfile` 中添加即可自动启用 HTTPS：
-
-```caddyfile
-api.yourdomain.com {
-    reverse_proxy 127.0.0.1:8051
-}
-```
-
-> 建议在服务器防火墙 / 安全组中关闭 `8051` 端口的公网访问，仅开放 `80` / `443`，防止绕过反向代理伪造客户端 IP。
-
 ---
 
 ### 5. 通用增强配置（可选，两种模式均生效）
@@ -264,7 +255,7 @@ curl 'http://localhost:8051/api/v1/parse?key=mp-xxx&url=https://v.douyin.com/xxx
     "desc": "视频文案内容",
     "video_url": "https://... (主视频地址)",
     "video_variants": [
-      { "source": "douyin_default", "url": "https://... (可选的抖音单视频备用入口，客户端需跟随跳转，清晰度由平台决定)" }
+      { "source": "douyin_default", "url": "https://... (可选的抖音单视频原画/最高4K备用入口，客户端需跟随跳转，实际清晰度取决于原片与平台下发)" }
     ],
     "video_list": [
       "https://... (仅多视频/合集内容额外返回，首项与 video_url 相同)"

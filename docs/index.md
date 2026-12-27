@@ -31,7 +31,7 @@
 
 | 序号 | 平台名称 | 支持媒体类型 | 无水印直链 | 配置门槛 (Cookie 依赖) | 逆向提取模式 | 对应指南 |
 | :--- | :--- | :--- | :---: | :---: | :--- | :--- |
-| 1 | **抖音** | 视频 / 图文 / LivePhoto / 音频 / 字幕 / 合集 | ✅ 支持 | 🟢 免配置 | 移动端 Feed 核心通道 + Web 终态短路退避重试 + SSR 多级容灾 | [查看指南](parsers/douyin.md) |
+| 1 | **抖音** | 视频 (含 4K 原画源) / 图文 / LivePhoto / 音频 / 字幕 / 合集 | ✅ 支持 | 🟢 免配置 | 移动端 Feed 核心通道 + Web 终态短路退避重试 + SSR 多级容灾 | [查看指南](parsers/douyin.md) |
 | 2 | **小红书** | 图文 / LivePhoto / 视频 | ✅ 支持 | 🟢 免配置 (风控支持热配) | SSR HTML 状态注入 + 双 UA 自适应回退 | [查看指南](parsers/xiaohongshu.md) |
 | 3 | **快手** | 视频 / 图文 / 音频 | ✅ 支持 | 🟢 免配置 (内置游客凭证) | GraphQL / H5 双端多路由 Fallback | [查看指南](parsers/kuaishou.md) |
 | 4 | **哔哩哔哩** | 视频 (MP4) / 音频分流 | ✅ 支持 | 🟢 免配置 (可选高清 Cookie) | 官方 View + PlayURL API | [查看指南](parsers/bilibili.md) |

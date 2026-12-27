@@ -79,6 +79,12 @@ curl -X POST "http://localhost:5000/api/v1/parse" \
     "title": "作品文案标题",
     "desc": "作品完整描述/AI对话正文",
     "video_url": "https://aweme.snssdk.com/aweme/v1/play/...",
+    "video_variants": [
+      {
+        "source": "douyin_default",
+        "url": "https://aweme.snssdk.com/aweme/v1/play/?video_id=v123abc&ratio=default"
+      }
+    ],
     "cover_url": "https://p3-pc.douyinpic.com/...",
     "author": {
       "nickname": "创作者昵称",
@@ -121,7 +127,7 @@ curl -X POST "http://localhost:5000/api/v1/parse" \
 
 4. **多视频与合集 (`video_list`)**：
    - 单视频作品：主视频直链放在 `video_url` 中；
-   - 抖音单视频有额外播放来源时，`data.video_variants` 返回对象数组，例如 `[{"source":"douyin_default","url":"https://aweme.snssdk.com/aweme/v1/play/?video_id=v123abc&ratio=default"}]`。客户端需跟随跳转，实际清晰度由抖音决定。没有备用来源时省略该字段。旧客户端可继续只读取 `data.video_url`，请求参数和默认选流规则保持不变；
+   - 抖音单视频有额外播放来源时，`data.video_variants` 返回对象数组，例如 `[{"source":"douyin_default","url":"https://aweme.snssdk.com/aweme/v1/play/?video_id=v123abc&ratio=default"}]`。该备用入口可用于获取**抖音原画（原片支持时可达 4K）**，客户端需跟随跳转，实际清晰度取决于原片与抖音下发。没有备用来源时省略该字段。旧客户端可继续只读取 `data.video_url`，请求参数和默认选流规则保持不变；
    - 多视频/分页视频/合集作品（如微信公众号多视频、网易云Event多视频）：除 `video_url` 返回首个主视频外，`video_list` 会返回全部视频直链数组（首项与 `video_url` 保持一致）。
 
 5. **试听截断标记 (`is_preview` / `full_duration`)**：

@@ -8,7 +8,7 @@
 
 * **平台标识**：`抖音`
 * **支持媒体类型**：
-  * 无水印高清视频 (智能码率排序，优先选取兼容性最好的 H.264 编码，无缝兼容 H.265/HEVC)
+  * 无水印高清视频 (默认智能码率排序，优先选取兼容性最好的 H.264 编码，无缝兼容 H.265/HEVC；单视频额外通过 `video_variants` 提供 `ratio=default` **原画/最高 4K** 备用源)
   * 放映厅 / 影视长片 / 连载短剧 / 剧场短片 (单集与全集列表 `video_list`，标题 `【放映厅】...` 或 `【短剧】...`)
   * 高清图文图集 (无水印原图)
   * 动态实况照片 (LivePhoto 动态视频流)
@@ -183,7 +183,7 @@ abogus = signer.get_abogus(play_url, signer.user_agent)
 * **优先 H.264 编码 (`is_h265 == 0` / `codec_type == 'h264'`)**：优先选取 H.264 最高码率视频流（最高支持 1080p 6.46Mbps），避免 H.265/HEVC 导致 Web 浏览器前端 `<video>` 标签黑屏无画面；若无 H.264 则回退至最高画质 H.265。
 * **源站 CDN 节点优选**：`url_list` 优先取第 3 个节点（`url_list[2]`，源站节点），为空时取第 1 个。
 
-单视频的 `get_video_variants()` 从 `video.play_addr.uri` 或 `video.download_addr.uri` 读取 VID，拼接 `ratio=default` 入口，服务端无需额外请求。API 仅在有独立备用地址时返回 `video_variants`，来源标识为 `douyin_default`。默认播放仍使用 `video_url`。备用入口由客户端跟随跳转，无法提前保证分辨率。
+单视频的 `get_video_variants()` 从 `video.play_addr.uri` 或 `video.download_addr.uri` 读取 VID，拼接 `ratio=default` 备用入口，服务端无需额外请求。由于默认 `video_url` 为保证浏览器兼容性优先选取 H.264（常见最高 1080p），当原作品包含更高规格片源时，客户端可跟随 `video_variants`（`source: "douyin_default"`）跳转获取**抖音原画（原片支持时可达 4K）**。API 仅在有独立备用地址时返回该字段，默认播放仍使用 `video_url`，实际清晰度由原片与抖音平台决定。
 
 ### 4.2 图文与 LivePhoto 提取
 * ⚠️ **防坑警示**：`download_url_list` 包含带官方水印的图片；**必须提取 `url_list[-1]`**（末尾项通常为无水印最高清原图）。
@@ -220,6 +220,7 @@ abogus = signer.get_abogus(play_url, signer.user_agent)
 ### 4.8 画质多维度仲裁与原画（download_addr）支持
 * **原画源文件端点支持**：
   * 提取 `video.download_addr.uri`，构造 `ratio=default` 无水印原画端点，在缺失 `bit_rate` 码率流时优先输出创作者上传的原画片源；
+  * 同时常规单视频也会通过 `get_video_variants()` 返回 `ratio=default` 原画/4K 备用入口（`douyin_default`），便于需要 4K 原画的客户端按需切换；
 * **多维度流仲裁器**：
   * 在 `bit_rate` 列表中综合评估：$\text{分辨率像素数 (Width} \times \text{Height)} \rightarrow \text{码率 (bit\_rate)} \rightarrow \text{文件体积 (data\_size)} \rightarrow \text{质量类型} \rightarrow \text{直链优先级}$；
   * 优先筛选兼容性最好的 H.264 编码最高画质流，杜绝 Web/移动端跨平台播放黑屏。
