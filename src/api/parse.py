@@ -255,6 +255,12 @@ def _execute_parse(text, access):
         }
         if len(processed_video_list) > 1:
             data_dict['video_list'] = processed_video_list
+        elif platform == '抖音' and primary_video_url:
+            variants = safe_execute(getattr(parser, 'get_video_variants', None), default=[])
+            if isinstance(variants, list):
+                alternatives = [item for item in variants if item.get('url') and item['url'] != primary_video_url]
+                if alternatives:
+                    data_dict['video_variants'] = alternatives
         if content_data.get('subtitles'):
             data_dict['subtitles'] = content_data['subtitles']
         if content_data.get('is_preview') is True:

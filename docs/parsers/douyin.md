@@ -183,6 +183,8 @@ abogus = signer.get_abogus(play_url, signer.user_agent)
 * **优先 H.264 编码 (`is_h265 == 0` / `codec_type == 'h264'`)**：优先选取 H.264 最高码率视频流（最高支持 1080p 6.46Mbps），避免 H.265/HEVC 导致 Web 浏览器前端 `<video>` 标签黑屏无画面；若无 H.264 则回退至最高画质 H.265。
 * **源站 CDN 节点优选**：`url_list` 优先取第 3 个节点（`url_list[2]`，源站节点），为空时取第 1 个。
 
+单视频的 `get_video_variants()` 从 `video.play_addr.uri` 或 `video.download_addr.uri` 读取 VID，拼接 `ratio=default` 入口，服务端无需额外请求。API 仅在有独立备用地址时返回 `video_variants`，来源标识为 `douyin_default`。默认播放仍使用 `video_url`。备用入口由客户端跟随跳转，无法提前保证分辨率。
+
 ### 4.2 图文与 LivePhoto 提取
 * ⚠️ **防坑警示**：`download_url_list` 包含带官方水印的图片；**必须提取 `url_list[-1]`**（末尾项通常为无水印最高清原图）。
 * **LivePhoto 识别**：若单张图片对象包含 `img['video']['play_addr']`，提取该视频流作为实况动图文件。

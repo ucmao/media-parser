@@ -146,6 +146,8 @@ class ApiDocsRenderTest(unittest.TestCase):
         mock_parser.get_title_content.return_value = "测试视频标题"
         mock_parser.get_description.return_value = "描述"
         mock_parser.get_real_video_url.return_value = "https://example.com/video.mp4"
+        variant = {"source": "douyin_default", "url": "https://example.com/alternate"}
+        mock_parser.get_video_variants.return_value = [variant]
         mock_parser.get_cover_photo_url.return_value = "https://example.com/cover.jpg"
         mock_parser.get_video_list.return_value = []
         mock_parser.get_author_info.return_value = "测试作者"
@@ -161,6 +163,8 @@ class ApiDocsRenderTest(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             data = resp.get_json()
             self.assertTrue(data.get("succ"))
+            self.assertEqual(data["data"]["video_url"], "https://example.com/video.mp4")
+            self.assertEqual(data["data"]["video_variants"], [variant])
 
         with self.app.app_context():
             user = get_db().execute("SELECT credits FROM users WHERE username='testuser'").fetchone()

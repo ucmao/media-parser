@@ -78,6 +78,18 @@ class ApiContractTest(unittest.TestCase):
         self.assertEqual(payload["retdesc"], message)
         self.assertEqual(payload["error_code"], error_code)
 
+    def test_optional_douyin_video_variants(self):
+        primary = "https://cdn.example/main.mp4"
+        parser = self.parser(video_url=primary, video_list=[primary])
+        variant = {"source": "douyin_default", "url": "https://example.com/alternate"}
+        parser.get_video_variants.return_value = [variant]
+        data = self.post_with_parser(parser).get_json()["data"]
+        self.assertEqual(data["video_url"], primary)
+        self.assertEqual(data["video_variants"], [variant])
+        self.assertNotIn("video_list", data)
+        parser.get_video_variants.return_value = [dict(variant, url=primary)]
+        self.assertNotIn("video_variants", self.post_with_parser(parser).get_json()["data"])
+
     def test_rejects_non_json_body(self):
         response = self.client.post("/api/parse", data="text")
         self.assert_bad_request(response, "请求体必须是 JSON 对象", "INVALID_REQUEST")

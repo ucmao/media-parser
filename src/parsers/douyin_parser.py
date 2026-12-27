@@ -1073,6 +1073,24 @@ class DouyinParser(BaseParser):
             logger.warning(f"Failed to parse video URL: {e}")
             return None
 
+    def get_video_variants(self):
+        """仅利用作品详情中的 VID 构造备用入口，交给客户端跟随跳转。"""
+        if self.is_music or self.is_collection or self.is_lvdetail or not self.data:
+            return []
+        detail = self.data.get('aweme_detail') or {}
+        if detail.get('images') or detail.get('image_list') or detail.get('media_type') == 2:
+            return []
+        video = detail.get('video') or detail
+        for key in ('play_addr', 'download_addr'):
+            addr = video.get(key)
+            vid = addr.get('uri') if isinstance(addr, dict) else None
+            if isinstance(vid, str) and re.fullmatch(r'v[a-zA-Z0-9_-]+', vid.strip()):
+                return [{
+                    'source': 'douyin_default',
+                    'url': f'https://aweme.snssdk.com/aweme/v1/play/?video_id={vid.strip()}&ratio=default',
+                }]
+        return []
+
     def get_video_list(self):
         """获取视频列表（单视频作品返回包含主视频的列表；合集或放映厅返回所有分集视频列表）"""
         if self.is_music:

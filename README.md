@@ -263,6 +263,9 @@ curl 'http://localhost:8051/api/v1/parse?key=mp-xxx&url=https://v.douyin.com/xxx
     "title": "视频标题内容",
     "desc": "视频文案内容",
     "video_url": "https://... (主视频地址)",
+    "video_variants": [
+      { "source": "douyin_default", "url": "https://... (可选的抖音单视频备用入口，客户端需跟随跳转，清晰度由平台决定)" }
+    ],
     "video_list": [
       "https://... (仅多视频/合集内容额外返回，首项与 video_url 相同)"
     ],

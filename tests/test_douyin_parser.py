@@ -26,6 +26,17 @@ class DouyinParserTest(unittest.TestCase):
                     parser.data = data or {}
                     return parser
 
+    def test_default_source_uses_video_uri_without_changing_primary(self):
+        video = {'play_addr': {'uri': 'v123abc', 'url_list': ['https://cdn.example/video.mp4']}}
+        parser = self.make_parser({'aweme_detail': {'video': video}})
+        self.assertEqual(parser.get_video_variants(), [{
+            'source': 'douyin_default',
+            'url': 'https://aweme.snssdk.com/aweme/v1/play/?video_id=v123abc&ratio=default',
+        }])
+        self.assertEqual(parser.get_real_video_url(), 'https://cdn.example/video.mp4')
+        video['play_addr']['uri'] = 'https://cdn.example/video.mp4'
+        self.assertEqual(parser.get_video_variants(), [])
+
     def test_highest_bitrate_h264_selected(self):
         data = {
             "aweme_detail": {
