@@ -200,6 +200,7 @@ class SecurityHardeningTest(unittest.TestCase):
         self.assertTrue(self.app.config["SESSION_COOKIE_HTTPONLY"])
         self.assertEqual(self.app.config["SESSION_COOKIE_SAMESITE"], "Lax")
 
+        self.assertEqual(self.client.get("/").headers.get("Referrer-Policy"), "no-referrer")
         res = self.client.get("/api/health")
         self.assertEqual(res.headers.get("X-Content-Type-Options"), "nosniff")
         self.assertEqual(res.headers.get("X-Frame-Options"), "SAMEORIGIN")

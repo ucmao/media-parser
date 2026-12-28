@@ -41,11 +41,14 @@ class XiaohongshuParserTest(unittest.TestCase):
             "fileId": "1040g008324p66r2m7k705p3a1qinu9068tutcco",
             "urlDefault": "http://sns-webpic-qc.xhscdn.com/202609102130/94e7f036b636/1040g008324p66r2m7k705p3a1qinu9068tutcco!h5_1080jpg"
         }
-        self.assertEqual(parser._clean_image_url(img_dict), "https://sns-img-qc.xhscdn.com/1040g008324p66r2m7k705p3a1qinu9068tutcco?imageView2/2/w/1920/format/jpg")
+        self.assertEqual(parser._clean_image_url(img_dict), "https://sns-img-qc.xhscdn.com/1040g008324p66r2m7k705p3a1qinu9068tutcco")
+
+        signed_url = "https://example.com/photo.jpg?sign=123&expires=456"
+        self.assertEqual(parser._clean_image_url(signed_url), signed_url)
 
         # URL string with watermark style suffix
         watermarked_url = "http://sns-webpic-qc.xhscdn.com/202609102130/94e7f036b6363190c6e37270adc2b04f/1040g008324p66r2m7k705p3a1qinu9068tutcco!h5_1080jpg"
-        self.assertEqual(parser._clean_image_url(watermarked_url), "https://sns-img-qc.xhscdn.com/1040g008324p66r2m7k705p3a1qinu9068tutcco?imageView2/2/w/1920/format/jpg")
+        self.assertEqual(parser._clean_image_url(watermarked_url), "https://sns-img-qc.xhscdn.com/1040g008324p66r2m7k705p3a1qinu9068tutcco")
 
     def test_get_real_video_url_unwatermarked(self):
         parser = XiaohongshuParser.__new__(XiaohongshuParser)

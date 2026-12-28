@@ -132,7 +132,7 @@ class XiaohongshuParser(BaseParser):
 
     def _clean_image_url(self, img_obj_or_url):
         """
-        清洗并获取无水印、浏览器原生兼容（JPG 格式）的小红书原图地址
+        从图片 ID 生成不限制宽度的地址，保留已有链接中的签名参数。
         """
         if not img_obj_or_url:
             return None
@@ -150,17 +150,16 @@ class XiaohongshuParser(BaseParser):
         elif isinstance(img_obj_or_url, str):
             url = img_obj_or_url
 
+        if not file_id:
+            if not url:
+                return None
+            url = url.replace("\\u002F", "/")
+            match = re.search(r'/[0-9a-f]{32}/([^!?]+)', url.split('?', 1)[0])
+            if match:
+                file_id = match.group(1)
+
         if file_id:
-            return f"https://sns-img-qc.xhscdn.com/{file_id}?imageView2/2/w/1920/format/jpg"
-
-        if not url:
-            return None
-
-        url = url.replace("\\u002F", "/")
-        match = re.search(r'/[0-9a-f]{32}/(.+?)(?:!|$)', url)
-        if match:
-            extracted_file_id = match.group(1)
-            return f"https://sns-img-qc.xhscdn.com/{extracted_file_id}?imageView2/2/w/1920/format/jpg"
+            return f"https://sns-img-qc.xhscdn.com/{file_id}"
 
         clean_url = re.sub(r'![^?]*', '', url)
         return clean_url

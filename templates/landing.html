@@ -482,12 +482,28 @@
             showToast('已填入示例链接，可直接点击“开始解析”', 'success', 2500);
         }
         async function pasteFromClipboard(){
+            input.focus();
+            if(!window.isSecureContext){
+                showToast('请使用 HTTPS 访问，或在输入框中手动粘贴', 'warning', 4000);
+                return;
+            }
+            if(!navigator.clipboard?.readText){
+                showToast('当前浏览器不支持读取剪贴板，请在输入框中手动粘贴', 'warning', 4000);
+                return;
+            }
             try {
-                input.value = await navigator.clipboard.readText();
-                input.focus();
+                const text = await navigator.clipboard.readText();
+                if(!text.trim()){
+                    showToast('剪贴板中没有文字，请先复制分享链接', 'warning', 3000);
+                    return;
+                }
+                input.value = text;
                 showToast('已从剪贴板粘贴内容', 'success', 2000);
-            } catch {
-                showToast('无法直接读取剪贴板，请使用快捷键 Ctrl+V / ⌘+V 粘贴', 'warning', 3500);
+            } catch(error) {
+                const message = error.name === 'NotAllowedError'
+                    ? '请检查浏览器的剪贴板权限，或在输入框中手动粘贴'
+                    : '无法读取剪贴板，请在输入框中手动粘贴';
+                showToast(message, 'warning', 4000);
             }
         }
 
@@ -729,6 +745,18 @@
 
         let activeLightboxLivePhotoUrl = '';
 
+        function loadGalleryImage(img, url, onFailure){
+            img.onerror = () => {
+                img.onerror = onFailure;
+                if(/^https:\/\/sns-img-qc\.xhscdn\.com\/[^?#]+$/.test(url)){
+                    img.src = url + '?imageView2/2/w/1920/format/jpg';
+                } else if(onFailure){
+                    onFailure();
+                }
+            };
+            img.src = url;
+        }
+
         function openLightbox(url, livePhotoUrl = ''){
             activeLightboxUrl = url;
             activeLightboxLivePhotoUrl = livePhotoUrl;
@@ -737,7 +765,7 @@
             const openLink = document.getElementById('lightboxOpenLink');
             const copyLiveBtn = document.getElementById('lightboxCopyLiveBtn');
             const openLiveLink = document.getElementById('lightboxOpenLiveLink');
-            img.src = url;
+            loadGalleryImage(img, url, null);
             openLink.href = url;
 
             if(livePhotoUrl){
@@ -975,7 +1003,6 @@
                     card.className = 'group relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 aspect-square shadow-sm cursor-pointer';
 
                     const img = document.createElement('img');
-                    img.src = item.url;
                     img.referrerPolicy = 'no-referrer';
                     img.loading = 'lazy';
                     img.className = 'w-full h-full object-cover transition duration-300 group-hover:scale-105';
@@ -1016,14 +1043,14 @@
 
                     overlay.appendChild(btnZoom);
 
-                    img.onerror = () => {
+                    loadGalleryImage(img, item.url, () => {
                         img.remove();
                         if(cardVideo) cardVideo.remove();
                         overlay.remove();
                         badge.remove();
                         card.className = 'rounded-2xl border border-slate-200/80 bg-slate-50/80 aspect-square p-4 flex items-center justify-center text-center text-xs leading-5 text-slate-500';
                         card.textContent = '图片直链已失效或被平台访问策略限制。请重新解析后再试。';
-                    };
+                    });
                     card.append(badge, overlay);
                     imageGrid.appendChild(card);
                 });

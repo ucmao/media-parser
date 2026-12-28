@@ -8,7 +8,7 @@
 
 * **平台标识**：`小红书`
 * **支持媒体类型**：
-  * 高清图文图集 (无水印高清 1920 JPG 格式)
+  * 高清图文图集 (保留来源分辨率)
   * 实况照片 (LivePhoto 动态视频流)
   * 视频笔记 (优先提取 mediaV2 无水印/高清 Master MP4 流)
   * 笔记正文与作者信息
@@ -84,13 +84,13 @@ if match:
 ### 3.2 图文原图去水印与 LivePhoto 提取
 * **原图去水印清洗（`_clean_image_url`）**：
   * 从图片对象中提取 `fileId`（或从 CDN 链接中通过正则匹配提取 32 位 MD5/Hash ID）；
-  * 重新拼装为无水印高清 1920 格式 CDN 地址：`https://sns-img-qc.xhscdn.com/{fileId}?imageView2/2/w/1920/format/jpg`；
+  * 使用 `https://sns-img-qc.xhscdn.com/{fileId}` 获取图片，格式由 CDN 决定。网页预览加载失败时再尝试 1920 宽的 JPG，复制和下载仍使用原链接；
   * 去除样式后缀（如 `!h5_1080jpg`）及带水印的拼接参数，提升跨平台兼容性。
 * **实况照片 (LivePhoto)**：
   * 检查 `image.get('livePhoto') == True`，若为真，则提取 `image.stream.h264[0].masterUrl` 作为关联动态视频流，并通过 `_ensure_https` 补全协议。
 
 ### 3.3 封面与作者提取
-* **封面**：提取 `note_data.cover` 或 `imageList[0]`，并通过 `_clean_image_url` 转换为高清无水印 JPG 直链。
+* **封面**：提取 `note_data.cover` 或 `imageList[0]`，并通过 `_clean_image_url` 转换为不限制宽度的图片直链。
 * **作者**：兼容读取 `user.nickname` / `user.nickName` 及 `user.userId` / `user.avatar`。
 
 ---
