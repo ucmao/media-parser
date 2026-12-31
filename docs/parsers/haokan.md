@@ -20,7 +20,7 @@
 ## 2. 核心逆向流程
 
 1. **短链跳转与参数提取**：
-   - 跟踪 `mr.baidu.com` 重定向并保留核心白名单参数（`nid`, `vid`, `id`, `context`, `pd`, `sign`, `word` 等）。
+   - 跟踪 `mr.baidu.com` 及中间跳转域 `mbdlite.baidu.com` 的多跳重定向至 `mbd.baidu.com` 落地页，并保留核心白名单参数（`nid`, `vid`, `id`, `context`, `pd`, `sign`, `word` 等）。
 2. **提取 HTML 内嵌视频源**：
    - **现代版本**：匹配提取 `window.jsonData` 中的 `data.videoInfo`，从 `clarityArr` 按清晰度 rank 降序提取最高画质（如 1080P/超清）视频直链；
    - **旧版版本**：提取 `window.__PRELOADED_STATE__` 中的 `curVideoMeta.clarityUrl`；

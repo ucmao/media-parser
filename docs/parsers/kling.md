@@ -13,6 +13,7 @@
   * 创作者昵称与作品 ID
 * **常见链接形态**：
   * 分享落地页：`https://klingai-share.kuaishou.com/h5-app/share?work_id=305387532165182&creative_id=305387532165182&creative_type=WORK`
+  * 主站分享页：`https://klingai.com/h5-app/share?work_id=330343107251090&...`（含 `www.klingai.com`）
 * **Cookie 依赖**：无需 Cookie，支持公开查询。
 
 ---

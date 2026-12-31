@@ -15,6 +15,7 @@
   * 对话标题、Prompt 提示词与创作者信息
 * **常见链接形态**：
   * 独立视频分享：`https://www.doubao.com/video-sharing?share_id=41356597786354690&video_id=v0d69cg10004d6978e2ljht0i4fdpp00`
+  * 视频分享短链：`https://aka.doubaocdn.com/s/1YhxpyXRVS`（302 跳转至豆包 CDN 直链或标准分享页）
   * AI 音乐分享：`https://www.doubao.com/music-sharing?vid=v02292g10006dadu4kq7dld48hgk0dn0&share_id=55311664453668866`
   * 对话历史/线程分享：`https://www.doubao.com/thread/w8293749281` 或 `https://www.doubao.com/chat/38441154953364226`
 * **Cookie 依赖**：
@@ -30,6 +31,7 @@
 ```mermaid
 flowchart TD
     Start["输入豆包分享 URL"] --> Route{"判断 URL 路径"}
+    Route -->|"域名为 aka.doubaocdn.com"| ShortFlow["0. 短链重定向直链/委托解析"]
     Route -->|"路径包含 /thread/ 或 /chat/"| ThreadFlow["1. 会话线程解析"]
     Route -->|"路径为 /video-sharing"| VideoFlow["2. 独立视频解析"]
     Route -->|"路径为 /music-sharing"| MusicFlow["3. AI 音乐分享解析"]

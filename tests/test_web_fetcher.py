@@ -480,6 +480,47 @@ class WebFetcherTest(unittest.TestCase):
         self.assertEqual(UrlParser.get_platform("https://s.izuiyou.com/s/23Qeo"), "最右")
         self.assertEqual(UrlParser.get_platform("https://adshare.toutiao.com/s/123"), "今日头条")
         self.assertEqual(UrlParser.get_platform("https://mapp.api.weibo.cn/fx/abc.html"), "微博")
+        self.assertEqual(UrlParser.get_platform("https://r.rednote.com/o/6h4JS617pN"), "小红书")
+        self.assertEqual(UrlParser.get_platform("https://rednote.com/discovery/item/123"), "小红书")
+        self.assertEqual(UrlParser.get_platform("https://www.rednote.com/explore/123"), "小红书")
+        self.assertEqual(UrlParser.get_platform("https://so.douyin.com/video/detail?aweme_id=7652291748056286547"), "抖音")
+        self.assertEqual(UrlParser.get_platform("https://mbdlite.baidu.com/newspage/data/videolanding?nid=sv_123"), "好看视频")
+        self.assertEqual(UrlParser.get_platform("https://klingai.com/h5-app/share?work_id=330343107251090"), "可灵AI")
+        self.assertEqual(UrlParser.get_platform("https://www.klingai.com/h5-app/share?work_id=330343107251090"), "可灵AI")
+        self.assertEqual(UrlParser.get_platform("https://aka.doubaocdn.com/s/1YhxpyXRVS"), "豆包")
+
+    def test_preserves_and_extracts_so_douyin_aweme_id(self):
+        url = "https://so.douyin.com/video/detail?aweme_id=7652291748056286547&awemeType=0&enter_from=general_search"
+        cleaned = UrlParser.extract_video_address(url)
+        self.assertEqual(cleaned, "https://so.douyin.com/video/detail?aweme_id=7652291748056286547")
+        self.assertEqual(UrlParser.get_video_id(cleaned), "7652291748056286547")
+
+    def test_follows_baidu_mr_through_mbdlite_redirect(self):
+        hop1 = self.response("https://mbdlite.baidu.com/r/abc")
+        hop2 = self.response("https://mbd.baidu.com/newspage/data/videolanding?nid=sv_4656065267752448310&noise=1")
+        with patch("utils.web_fetcher.requests.get", side_effect=[hop1, hop2]) as get:
+            result = WebFetcher.fetch_redirect_url("https://mr.baidu.com/r/28lkK8rdUCA")
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(result, "https://mbd.baidu.com/newspage/data/videolanding?nid=sv_4656065267752448310")
+
+    def test_passes_aka_doubaocdn_short_link_through_to_parser(self):
+        with patch("utils.web_fetcher.requests.get") as get:
+            result = WebFetcher.fetch_redirect_url("https://aka.doubaocdn.com/s/1YhxpyXRVS")
+        get.assert_not_called()
+        self.assertEqual(result, "https://aka.doubaocdn.com/s/1YhxpyXRVS")
+
+    def test_resolves_rednote_short_link_redirect(self):
+        target = (
+            "https://www.xiaohongshu.com/discovery/item/6a3eb802000000000803e4c7"
+            "?xsec_token=tok123&xsec_source=app_share&noise=1"
+        )
+        with patch("utils.web_fetcher.requests.get", return_value=self.response(target)) as get:
+            result = WebFetcher.fetch_redirect_url("https://r.rednote.com/o/6h4JS617pN")
+        self.assertEqual(get.call_count, 1)
+        self.assertEqual(
+            result,
+            "https://www.xiaohongshu.com/discovery/item/6a3eb802000000000803e4c7?xsec_token=tok123&xsec_source=app_share",
+        )
 
     def test_preserves_wechat_mp_url_parameters(self):
         v_url = "https://mp.weixin.qq.com/s?t=pages/video_detail_new&item_show_type=16&vid=wxv_123&__biz=MzAwMjMwMDAzMQ==&sn=abc"

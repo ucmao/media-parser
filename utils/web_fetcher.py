@@ -19,12 +19,15 @@ class WebFetcher:
         "bili33.cn",
         "xhslink.cn",
         "xhslink.com",
+        "r.rednote.com",
         "hy.fan",
         "dw4.co",
         "yspapp.cn",
         "mapp.api.weibo.cn",
         "s.izuiyou.com",
         "adshare.toutiao.com",
+        "mr.baidu.com",
+        "mbdlite.baidu.com",
     })
     headers = {
         "content-type": "application/json; charset=UTF-8",
@@ -59,6 +62,8 @@ class WebFetcher:
         # 绿洲分享页会对通用桌面请求头返回 500，由解析器使用移动端请求头抓取。
         # 微博博文可通过 API 直接根据 ID 解析，直接访问网页端常触发访客系统重定向。
         domain = UrlParser.get_domain(url)
+        if domain == "aka.doubaocdn.com":
+            return UrlParser.extract_video_address(url)
         if domain not in WebFetcher.SHORT_LINK_DOMAINS:
             if UrlParser.get_platform(url) in {"知乎", "绿洲", "新片场", "夸克AI", "通义千问", "微博", "小云雀AI", "哔哩哔哩", "快影", "微信公众号", "海螺AI", "网易LOFTER", "得物", "央视"}:
                 return UrlParser.extract_video_address(url)
@@ -231,7 +236,7 @@ class UrlParser:
         elif platform == "抖音":
             query_params = parse_qs(parsed_url.query)
             preserved_params = []
-            for key in ('modal_id', 'ep_id', 'album_id', 'episode_id', 'playlet_id', 'series_id'):
+            for key in ('modal_id', 'aweme_id', 'ep_id', 'album_id', 'episode_id', 'playlet_id', 'series_id'):
                 value = query_params.get(key, [None])[0]
                 if value is not None:
                     preserved_params.append((key, value))
@@ -529,6 +534,9 @@ class UrlParser:
             params_modal_id = query_params.get('modal_id', [None])[0]
             if params_modal_id:
                 return params_modal_id
+            params_aweme_id = query_params.get('aweme_id', [None])[0]
+            if params_aweme_id:
+                return params_aweme_id
             params_ep_id = query_params.get('ep_id', [None])[0]
             if params_ep_id:
                 return params_ep_id

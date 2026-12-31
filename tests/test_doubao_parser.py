@@ -211,6 +211,26 @@ class DoubaoParserTest(unittest.TestCase):
 
         self.assertEqual(parser.get_title_content(), "豆包对话分享")
 
+    def test_aka_doubaocdn_short_link_resolves_direct_video(self):
+        cdn_url = "https://v26-vdl.doubao.com/hash/video/tos/cn/tos-cn-v-9ecd54/abc/?mime_type=video_mp4&download=true"
+        response = Mock(status_code=302, headers={"location": cdn_url})
+
+        with patch("requests.Session.get", return_value=response) as get:
+            parser = DoubaoParser("https://aka.doubaocdn.com/s/1YhxpyXRVS")
+
+        self.assertEqual(get.call_args.kwargs["allow_redirects"], False)
+        self.assertEqual(parser.get_title_content(), "豆包视频分享")
+        self.assertEqual(parser.get_real_video_url(), cdn_url)
+        self.assertEqual(parser.get_video_list(), [cdn_url])
+
+    def test_aka_doubaocdn_short_link_blocks_untrusted_redirect(self):
+        response = Mock(status_code=302, headers={"location": "https://evil.example.com/video.mp4"})
+
+        with patch("requests.Session.get", return_value=response):
+            parser = DoubaoParser("https://aka.doubaocdn.com/s/1YhxpyXRVS")
+
+        self.assertIsNone(parser.get_real_video_url())
+
 
 if __name__ == "__main__":
     unittest.main()

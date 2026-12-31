@@ -14,7 +14,7 @@
   * 笔记正文与作者信息
   * 笔记封面 (自动从 cover 或首图提取，经由去水印清洗)
 * **常见链接形态**：
-  * 短链接：`http://xhslink.com/o/xxxx` 或 `http://xhslink.com/a/xxxx`
+  * 短链接：`http://xhslink.com/o/xxxx`、`http://xhslink.com/a/xxxx` 或 `https://r.rednote.com/o/xxxx`
   * 网页发现长链：`https://www.xiaohongshu.com/discovery/item/6a8fbccc000000002a03825a`
   * 网页探索长链：`https://www.xiaohongshu.com/explore/6a8fbccc000000002a03825a`
 * **Cookie 依赖**：

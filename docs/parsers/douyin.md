@@ -21,6 +21,7 @@
   * 网页端放映厅长片长链：`https://www.douyin.com/lvdetail/7677129845654061595`
   * 网页端短剧详情长链：`https://www.douyin.com/share/playlet/detail/7604472147116556322` 或 `https://www.douyin.com/playlet/detail/...`
   * 网页端视频长链：`https://www.douyin.com/video/7616399587141737704`
+  * 抖音搜索结果页分享链：`https://so.douyin.com/video/detail?aweme_id=7652291748056286547`
   * 网页端图文长链：`https://www.douyin.com/note/7616399587141737704`
   * 网页端独立音乐长链：`https://www.douyin.com/music/7123456789012345678`
   * 网页端合集长链：`https://www.douyin.com/collection/7123456789012345678`
@@ -38,8 +39,8 @@
 
 ## 2. 链路追踪与 ID 提取
 
-1. **302 重定向**：通过 `WebFetcher.fetch_redirect_url` 跟随短链 302 跳转至标准长链接，并保留 `ep_id`、`album_id` 等关键参数。
-2. **ID 提取**：使用 `UrlParser.get_video_id` 自动从 `/video/`、`/note/`、`/music/`、`/collection/`、`/lvdetail/` 及 `ep_id` 参数匹配作品/分集 ID。
+1. **302 重定向**：通过 `WebFetcher.fetch_redirect_url` 跟随短链 302 跳转至标准长链接，并保留 `aweme_id`、`ep_id`、`album_id` 等关键参数。
+2. **ID 提取**：使用 `UrlParser.get_video_id` 自动从 `/video/`、`/note/`、`/music/`、`/collection/`、`/lvdetail/` 及 `aweme_id`、`ep_id` 参数匹配作品/分集 ID。
 
 ---
 

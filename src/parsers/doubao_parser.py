@@ -57,9 +57,13 @@ class DoubaoParser(BaseParser):
         self._parse_once()
 
     def _parse_once(self):
-        path = urlparse(self.real_url).path.rstrip("/")
+        parsed = urlparse(self.real_url)
+        host = (parsed.hostname or "").lower()
+        path = parsed.path.rstrip("/")
         try:
-            if path.startswith("/thread/") or path.startswith("/chat/"):
+            if host == "aka.doubaocdn.com":
+                self.data.update(self._parse_short_link())
+            elif path.startswith("/thread/") or path.startswith("/chat/"):
                 self.data.update(self._parse_thread())
             elif path == "/video-sharing":
                 self.data.update(self._parse_video_sharing())
@@ -69,6 +73,64 @@ class DoubaoParser(BaseParser):
                 logger.warning(f"Unsupported Doubao share URL: {self.real_url}")
         except Exception as exc:
             logger.exception(f"Failed to parse Doubao share: {exc}")
+
+    def _parse_short_link(self):
+        response = self.session.get(
+            self.real_url,
+            headers=self.headers,
+            allow_redirects=False,
+            timeout=15,
+        )
+        location = response.headers.get("location")
+        if not location:
+            logger.warning(f"Doubao short link returned no redirect location: {self.real_url}")
+            return {}
+        parsed = urlparse(location)
+        target_host = (parsed.hostname or "").lower()
+        if parsed.scheme not in {"http", "https"} or not (
+            target_host == "doubao.com"
+            or target_host.endswith(".doubao.com")
+            or target_host == "doubaocdn.com"
+            or target_host.endswith(".doubaocdn.com")
+        ):
+            logger.warning(f"Blocked unexpected Doubao short link target: {target_host}")
+            return {}
+
+        target_path = parsed.path.rstrip("/")
+        if target_host in {"doubao.com", "www.doubao.com"}:
+            self.real_url = location
+            if target_path.startswith("/thread/") or target_path.startswith("/chat/"):
+                return self._parse_thread()
+            if target_path == "/video-sharing":
+                return self._parse_video_sharing()
+            if target_path == "/music-sharing":
+                return self._parse_music_sharing()
+
+        lower_loc = location.lower()
+        if (
+            "mime_type=video" in lower_loc
+            or "/video/" in target_path.lower()
+            or target_path.lower().endswith((".mp4", ".mov", ".m3u8"))
+        ):
+            return {
+                "title": "豆包视频分享",
+                "video_url": location,
+                "video_list": [location],
+            }
+        if (
+            "mime_type=image" in lower_loc
+            or target_path.lower().endswith((".jpg", ".jpeg", ".png", ".webp", ".gif"))
+        ):
+            return {
+                "title": "豆包图片分享",
+                "cover_url": location,
+                "image_list": [location],
+            }
+        return {
+            "title": "豆包分享",
+            "video_url": location,
+            "video_list": [location],
+        }
 
     def _parse_thread(self):
         response = self.session.get(
